@@ -83,11 +83,8 @@ export class MainScene extends Phaser.Scene {
 
         this.input.mouse.disableContextMenu();
 
-        // Слухач клавіші "ESC" для паузи
-        // GDD Таблиця 6.1: GAMEPLAY -> (Input.Pause) -> PAUSE
         this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
 
-        // Створення стін
         this.worldSolid = this.physics.add.staticGroup();
         this.worldSolid.create(400, 580, 'wall_placeholder').setScale(12.5, 1).refreshBody();
         this.worldSolid.create(10, 300, 'wall_placeholder').setScale(1, 9).refreshBody();
@@ -97,11 +94,9 @@ export class MainScene extends Phaser.Scene {
         this.worldSolid.create(200, 400, 'wall_placeholder').setScale(1, 3).refreshBody(); 
         this.worldSolid.create(600, 200, 'wall_placeholder').setScale(1, 3).refreshBody(); 
 
-        // Створення гравця
         this.player = new Player(this, 400, 300);
         this.physics.add.collider(this.player, this.worldSolid);
         
-        // Створення групи ворогів
         this.enemies = this.physics.add.group({
             allowGravity: false 
         });
@@ -115,43 +110,67 @@ export class MainScene extends Phaser.Scene {
         this.hornetFast = new HornetFast(this, 400, 500, this.player); 
         this.enemies.add(this.hornetFast);
         
-        // Колізії ворогів
         this.physics.add.collider(this.enemies, this.worldSolid);
         this.physics.add.collider(this.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
         
-        // Колізії атак
         this.physics.add.overlap(this.player.spearHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
         this.physics.add.overlap(this.player.aoeHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
 
-        // Створення групи меду
         this.honeyShards = this.physics.add.group({
             allowGravity: false,
             runChildUpdate: false 
         });
         this.physics.add.overlap(this.player, this.honeyShards, this.handlePlayerCollectHoneyShard, null, this);
 
-        // Створення групи снарядів
         this.enemyProjectiles = this.physics.add.group({
             runChildUpdate: false,
             allowGravity: false 
         });
         this.physics.add.overlap(this.player, this.enemyProjectiles, this.handlePlayerProjectileOverlap, null, this);
         
-        // Створення UI
         const uiTextStyle = { fontSize: '18px', fill: '#ffffff' };
         this.add.text(580, 20, 'Керування:', uiTextStyle);
         this.add.text(580, 40, 'W / A / D: Рух', uiTextStyle);
         this.add.text(580, 60, 'ЛКМ: Атака Списом', uiTextStyle);
         this.add.text(580, 80, 'ПКМ: Атака AOE', uiTextStyle);
         
-        this.playerHpText = this.add.text(20, 20, `HP: ${this.player.stats.hp}`, uiTextStyle);
-        this.playerStateText = this.add.text(20, 50, `State: ${this.player.playerState}`, uiTextStyle);
-        this.hornetHpText = this.add.text(20, 100, `Melee Hornet HP: ${this.hornet.stats.hp}`, uiTextStyle);
-        this.hornetStateText = this.add.text(20, 130, `Melee Hornet State: ${this.hornet.state}`, uiTextStyle);
-        this.hornetRangedHpText = this.add.text(20, 160, `Ranged Hornet HP: ${this.hornetRanged.stats.hp}`, uiTextStyle);
-        this.hornetRangedStateText = this.add.text(20, 190, `Ranged Hornet State: ${this.hornetRanged.state}`, uiTextStyle);
-        this.hornetFastHpText = this.add.text(20, 220, `Fast Hornet HP: ${this.hornetFast.stats.hp}`, uiTextStyle);
-        this.hornetFastStateText = this.add.text(20, 250, `Fast Hornet State: ${this.hornetFast.state}`, uiTextStyle);
+        // --- HUD Елементи ---
+        // Смужка здоров'я гравця (фон)
+        this.healthBarBg = this.add.graphics();
+        this.healthBarBg.fillStyle(0x333333, 1);
+        this.healthBarBg.fillRect(20, 20, 150, 20); // x, y, width, height
+        this.healthBarBg.setScrollFactor(0); // Залишаємо на місці на екрані
+
+        // Смужка здоров'я гравця (заповнення)
+        this.healthBar = this.add.graphics();
+        this.healthBar.fillStyle(0x00ff00, 1);
+        this.healthBar.fillRect(20, 20, 150, 20);
+        this.healthBar.setScrollFactor(0); // Залишаємо на місці на екрані
+
+        this.playerHpText = this.add.text(25, 23, '', { fontSize: '14px', fill: '#000000' }).setScrollFactor(0); // Текст всередині смужки
+        this.playerStateText = this.add.text(20, 50, `State: ${this.player.playerState}`, uiTextStyle).setScrollFactor(0);
+
+        // Індикатор спец-атаки (AOE)
+        this.aoeCooldownBarBg = this.add.graphics();
+        this.aoeCooldownBarBg.fillStyle(0x333333, 1);
+        this.aoeCooldownBarBg.fillRect(20, 80, 150, 15); // x, y, width, height
+        this.aoeCooldownBarBg.setScrollFactor(0);
+
+        this.aoeCooldownBar = this.add.graphics();
+        this.aoeCooldownBar.fillStyle(0x0000ff, 1); // Синій колір для AOE
+        this.aoeCooldownBar.fillRect(20, 80, 150, 15);
+        this.aoeCooldownBar.setScrollFactor(0);
+
+        this.aoeCooldownText = this.add.text(25, 81, 'AOE Ready', { fontSize: '12px', fill: '#ffffff' }).setScrollFactor(0);
+        // -------------------
+        
+        // Видаляємо старі текстові індикатори HP ворогів, якщо вони були
+        if (this.hornetHpText) this.hornetHpText.destroy();
+        if (this.hornetStateText) this.hornetStateText.destroy();
+        if (this.hornetRangedHpText) this.hornetRangedHpText.destroy();
+        if (this.hornetRangedStateText) this.hornetRangedStateText.destroy();
+        if (this.hornetFastHpText) this.hornetFastHpText.destroy();
+        if (this.hornetFastStateText) this.hornetFastStateText.destroy();
     }
 
     update(time, delta) {
@@ -159,24 +178,19 @@ export class MainScene extends Phaser.Scene {
             return;
         }
 
-        // Перевірка паузи
         if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
             this.scene.pause();
             this.scene.launch('PauseScene');
             return;
         }
 
-        // Оновлення гравця
         this.player.update(time, delta);
-        
-        // Оновлення ворогів
         this.enemies.children.each(function(enemy) {
             if (enemy && !enemy.isDead && enemy.update) { 
                 enemy.update(time, delta);
             }
         });
 
-        // Перевірка Game Over
         if (this.player.isDead && !this.gameOver) {
             this.gameOver = true;
             this.scene.pause();
@@ -184,24 +198,36 @@ export class MainScene extends Phaser.Scene {
             return;
         }
         
-        // Оновлення UI
-        this.playerHpText.setText(`HP: ${this.player.stats.hp}`);
+        // --- ОНОВЛЕННЯ HUD ---
+        // Оновлення смужки здоров'я гравця
+        const healthPercentage = this.player.stats.hp / this.player.stats.maxHp;
+        this.healthBar.clear();
+        this.healthBar.fillStyle(0x00ff00, 1);
+        this.healthBar.fillRect(20, 20, 150 * healthPercentage, 20);
+        this.playerHpText.setText(`HP: ${this.player.stats.hp}/${this.player.stats.maxHp}`);
         this.playerStateText.setText(`State: ${this.player.playerState}`);
-        this.hornetHpText.setText(`Melee Hornet HP: ${this.hornet.stats.hp}`);
-        this.hornetStateText.setText(`Melee Hornet State: ${this.hornet.state}`);
-        this.hornetRangedHpText.setText(`Ranged Hornet HP: ${this.hornetRanged.stats.hp}`);
-        this.hornetRangedStateText.setText(`Ranged Hornet State: ${this.hornetRanged.state}`);
-        
-        if (this.hornetFast && !this.hornetFast.isDead) {
-            this.hornetFastHpText.setText(`Fast Hornet HP: ${this.hornetFast.stats.hp}`);
-            this.hornetFastStateText.setText(`Fast Hornet State: ${this.hornetFast.state}`);
-        } else {
-            this.hornetFastHpText.setText(`Fast Hornet HP: DEAD`);
-            this.hornetFastStateText.setText(`Fast Hornet State: DEAD`);
-        }
-    }
 
-    // --- Обробники зіткнень ---
+        // Оновлення індикатора перезарядки AOE
+        const aoeCooldownPercentage = this.player.aoeCooldownTimer / this.player.stats.aoeCooldown;
+        this.aoeCooldownBar.clear();
+        if (aoeCooldownPercentage > 0) {
+            this.aoeCooldownBar.fillStyle(0x0000ff, 1);
+            this.aoeCooldownBar.fillRect(20, 80, 150 * (1 - aoeCooldownPercentage), 15);
+            this.aoeCooldownText.setText(`AOE Cooldown: ${Math.ceil(this.player.aoeCooldownTimer / 1000)}s`);
+        } else {
+            this.aoeCooldownBar.fillStyle(0x0000ff, 1);
+            this.aoeCooldownBar.fillRect(20, 80, 150, 15); // Повна смужка, коли готово
+            this.aoeCooldownText.setText('AOE READY');
+        }
+        // --------------------
+
+        // Видаляємо оновлення текстових індикаторів ворогів, оскільки ми їх видалили.
+        // Цей код більше не потрібен:
+        // this.hornetHpText.setText(`Melee Hornet HP: ${this.hornet.stats.hp}`);
+        // this.hornetStateText.setText(`Melee Hornet State: ${this.hornet.state}`);
+        // if (this.hornetRanged && !this.hornetRanged.isDead) { ... }
+        // if (this.hornetFast && !this.hornetFast.isDead) { ... }
+    }
 
     handlePlayerEnemyCollision(player, enemy) {
         if (!player.isDead && player.invulnerableTimer <= 0) {

@@ -12,30 +12,30 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.body.setDragX(GDD_CONFIG.HORIZONTAL_DECELERATION);
         this.setCollideWorldBounds(true);
 
-        this.playerState = 'IDLE';
-        this.facing = 1;
+        this.playerState = 'IDLE'; 
+        this.facing = 1; 
 
         this.stats = {
             hp: 100, 
             maxHp: 100,
-            invulnerableDuration: 500
+            invulnerableDuration: 500, // GDD Таблиця 2.2: 0.5с невразимості
+            aoeCooldown: 10000
         };
         this.isDead = false;
         this.invulnerableTimer = 0;
+        
+        this.spearCooldown = 500; 
+        this.nextSpearTime = 0; 
+        this.aoeCooldownTimer = 0; 
 
         this.flightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
         this.moveLeftKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
         this.moveRightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
 
-        this.spearCooldown = 500;
-        this.aoeCooldown = 10000;
-        
-        this.nextSpearTime = 0;
-        this.nextAoeTime = 0;
-
         this.spearDamage = 10;
         this.aoeDamage = 20;
 
+        // ... (хітбокси без змін) ...
         this.spearHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox');
         this.spearHitbox.body.setAllowGravity(false).setEnable(false);
         this.spearHitbox.setVisible(false);
@@ -55,65 +55,84 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             return;
         }
 
-        if (this.invulnerableTimer > 0) {
-            this.invulnerableTimer -= delta;
-            this.setVisible(!this.visible);
-        } else {
-            this.setVisible(true);
+        if (this.nextSpearTime > 0) {
+            this.nextSpearTime -= delta;
+        }
+        if (this.aoeCooldownTimer > 0) {
+            this.aoeCooldownTimer -= delta;
         }
 
-        this.handleFSM();
-        this.handlePhysics();
+        this.handleFSM(delta); 
+        this.handlePhysics(); // Викликаємо фізику ЗАВЖДИ (якщо не мертвий)
         this.handleVelocityClamping();
         
         this.updateHitboxPositions();
     }
 
-    handleFSM() {
+    handleFSM(delta) { 
+        // Атаки та рух блокуються, лише якщо гравець активно атакує
         if (this.playerState === 'ATTACK_SPEAR' ||
            this.playerState === 'ATTACK_AOE') {
-            return; 
+            return; // Блокуємо новий ввід, поки триває атака
         }
+
+        // --- ОНОВЛЕНО: Логіка HURT ---
+        // Якщо гравець у стані HURT, ми обробляємо таймер, але НЕ блокуємо FSM
+        if (this.playerState === 'HURT') {
+            this.invulnerableTimer -= delta;
+            this.setVisible(!this.visible); // Миготіння
+            
+            if (this.invulnerableTimer <= 0) {
+                this.setVisible(true); 
+                this.enterState('IDLE');
+            }
+        }
+        // -----------------------------
 
         const pointer = this.scene.input.activePointer;
         const attackSpearInput = pointer.leftButtonDown();
         const attackAoeInput = pointer.rightButtonDown();
-        const currentTime = this.scene.time.now;
-
-        if (attackSpearInput && currentTime > this.nextSpearTime) {
-            this.enterState('ATTACK_SPEAR');
-            return;
+        
+        // Перевірка атак (неможлива, якщо в стані HURT)
+        if (this.playerState !== 'HURT') {
+            if (attackSpearInput && this.nextSpearTime <= 0) {
+                this.enterState('ATTACK_SPEAR');
+                return;
+            }
+            if (attackAoeInput && this.aoeCooldownTimer <= 0) {
+                this.enterState('ATTACK_AOE');
+                return;
+            }
         }
 
-        if (attackAoeInput && currentTime > this.nextAoeTime) {
-            this.enterState('ATTACK_AOE');
-            return;
-        }
-
+        // --- Логіка Руху (GDD 2.2) ---
         const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0));
         const flightInput = this.flightKey.isDown;
+        const isMoving = (horizontalInput !== 0 || flightInput);
 
-        switch (this.playerState) {
-            case 'IDLE':
-                if (horizontalInput !== 0 ||
-                    flightInput) {
-                    this.enterState('FLY_MOVE');
-                }
-                break;
-            
-            case 'FLY_MOVE':
-                if (horizontalInput === 0 && !flightInput) {
-                    this.enterState('IDLE');
-                }
-                break;
-            case 'DEAD':
-                break;
+        // Не переходимо в IDLE/FLY_MOVE, якщо ми в стані HURT
+        if (this.playerState !== 'HURT') {
+            switch (this.playerState) {
+                case 'IDLE':
+                    if (isMoving) {
+                        this.enterState('FLY_MOVE');
+                    }
+                    break;
+                case 'FLY_MOVE':
+                    if (!isMoving) {
+                        this.enterState('IDLE');
+                    }
+                    break;
+                case 'DEAD':
+                    break;
+            }
         }
     }
 
     enterState(newState) {
         if (this.playerState === newState) return;
 
+        // Логіка виходу
         if (this.playerState === 'ATTACK_SPEAR') {
             this.deactivateHitbox('spear');
         } else if (this.playerState === 'ATTACK_AOE') {
@@ -121,74 +140,75 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
 
         this.playerState = newState;
-        const currentTime = this.scene.time.now;
 
         switch (newState) {
             case 'ATTACK_SPEAR':
-                this.nextSpearTime = currentTime + this.spearCooldown;
-                this.stopMovement();
+                this.nextSpearTime = this.spearCooldown;
+                this.stopMovement(); // Зупиняємо рух ТІЛЬКИ для атаки
                 this.activateHitbox('spear');
-
-                this.scene.time.delayedCall(200, () => {
-                    this.enterState('IDLE');
-                }, [], this);
+                this.scene.time.delayedCall(200, () => this.enterState('IDLE'), [], this);
                 break;
 
             case 'ATTACK_AOE':
-                this.nextAoeTime = currentTime + this.aoeCooldown;
-                this.stopMovement();
+                this.aoeCooldownTimer = this.stats.aoeCooldown;
+                this.stopMovement(); // Зупиняємо рух ТІЛЬКИ для атаки
                 this.activateHitbox('aoe');
-
-                this.scene.time.delayedCall(500, () => {
-                    this.enterState('IDLE');
-                }, [], this);
+                this.scene.time.delayedCall(500, () => this.enterState('IDLE'), [], this);
                 break;
 
             case 'IDLE':
                 this.setAcceleration(0);
+                this.setVisible(true);
                 break;
             
             case 'FLY_MOVE':
                 break;
+            
+            // --- ОНОВЛЕНО: Стан HURT (GDD 2.2) ---
+            case 'HURT':
+                this.invulnerableTimer = this.stats.invulnerableDuration; // Запускаємо таймер
+                // НЕ викликаємо this.stopMovement()
+                break;
+            // ---------------------------------
 
             case 'DEAD':
                 this.isDead = true;
                 this.body.setEnable(false);
                 this.setVelocity(0);
                 this.setAcceleration(0);
+                this.setTint(0x555555);
                 console.log("Player is dead!");
                 break;
         }
     }
 
     handlePhysics() {
+        // --- ОНОВЛЕНО: Видалено перевірку 'HURT' ---
+        // Рух блокується ТІЛЬКИ під час атаки або смерті
         if (this.playerState === 'ATTACK_SPEAR' ||
            this.playerState === 'ATTACK_AOE' ||
            this.playerState === 'DEAD') {
             return;
         }
+        // ------------------------------------------
 
         const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0));
         const flightInput = this.flightKey.isDown;
 
-        if (this.playerState === 'FLY_MOVE') {
-            if (horizontalInput < 0) {
-                this.setAccelerationX(-GDD_CONFIG.HORIZONTAL_ACCELERATION);
-                this.facing = -1;
-            } else if (horizontalInput > 0) {
-                this.setAccelerationX(GDD_CONFIG.HORIZONTAL_ACCELERATION);
-                this.facing = 1;
-            } else {
-                this.setAccelerationX(0);
-            }
-
-            if (flightInput) {
-                this.setAccelerationY(-GDD_CONFIG.FLIGHT_THRUST); 
-            } else {
-                this.setAccelerationY(0);
-            }
+        // Якщо ми в IDLE, але не натискаємо кнопок, setDragX подбає про зупинку
+        if (horizontalInput < 0) {
+            this.setAccelerationX(-GDD_CONFIG.HORIZONTAL_ACCELERATION);
+            this.facing = -1;
+        } else if (horizontalInput > 0) {
+            this.setAccelerationX(GDD_CONFIG.HORIZONTAL_ACCELERATION);
+            this.facing = 1;
         } else {
             this.setAccelerationX(0);
+        }
+
+        if (flightInput) {
+            this.setAccelerationY(-GDD_CONFIG.FLIGHT_THRUST); 
+        } else {
             this.setAccelerationY(0);
         }
     }
@@ -198,6 +218,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.setAcceleration(0);
     }
 
+    // ... (решта коду: activateHitbox, deactivateHitbox, updateHitboxPositions, handleVelocityClamping, takeDamage, collectItem - без змін) ...
     activateHitbox(type) {
         this.updateHitboxPositions();
         if (type === 'spear') {
@@ -232,7 +253,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     takeDamage(amount) {
-        if (this.isDead || this.invulnerableTimer > 0) {
+        if (this.isDead || this.playerState === 'HURT') {
             return;
         }
 
@@ -243,19 +264,15 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             this.stats.hp = 0;
             this.enterState('DEAD');
         } else {
-            this.invulnerableTimer = this.stats.invulnerableDuration;
+            this.enterState('HURT');
         }
     }
 
-    // --- ДОДАНО: Метод для збору предметів ---
     collectItem(item) {
         if (item.name === 'ITEM_HONEY_SHARD') {
             this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + item.stats.healingAmount);
             console.log(`Player collected Honey Shard, HP is now ${this.stats.hp}`);
-            // Після збору предмет має бути знищений
             item.destroy(); 
         }
-        // Тут можна додати логіку для інших типів предметів
     }
-    // ----------------------------------------
 }
