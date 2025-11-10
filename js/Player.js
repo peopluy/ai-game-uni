@@ -33,10 +33,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.nextSpearTime = 0;
         this.nextAoeTime = 0;
 
-        // --- ОНОВЛЕНО: ЗНАЧЕННЯ УРОНУ ТУТ ---
-        this.spearDamage = 10; // Було 2, тепер 10
-        this.aoeDamage = 20;  // Було 5, тепер 20
-        // ------------------------------------
+        this.spearDamage = 10;
+        this.aoeDamage = 20;
 
         this.spearHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox');
         this.spearHitbox.body.setAllowGravity(false).setEnable(false);
@@ -51,8 +49,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.aoeHitbox.name = 'PLAYER_PROJECTILE';
         this.aoeHitbox.parentPlayer = this;
     }
-
-    // ... (решта файлу Player.js залишається без змін) ...
 
     update(time, delta) {
         if (this.isDead) { 
@@ -250,4 +246,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             this.invulnerableTimer = this.stats.invulnerableDuration;
         }
     }
+
+    // --- ДОДАНО: Метод для збору предметів ---
+    collectItem(item) {
+        if (item.name === 'ITEM_HONEY_SHARD') {
+            this.stats.hp = Math.min(this.stats.maxHp, this.stats.hp + item.stats.healingAmount);
+            console.log(`Player collected Honey Shard, HP is now ${this.stats.hp}`);
+            // Після збору предмет має бути знищений
+            item.destroy(); 
+        }
+        // Тут можна додати логіку для інших типів предметів
+    }
+    // ----------------------------------------
 }

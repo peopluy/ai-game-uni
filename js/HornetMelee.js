@@ -1,5 +1,7 @@
 // js/HornetMelee.js
 
+import { ItemHoneyShard } from './ItemHoneyShard.js'; // Імпортуємо новий клас
+
 export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y, player) {
         super(scene, x, y, 'hornet_placeholder');
@@ -14,19 +16,19 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         this.stats = {
             hp: 30,
             maxHp: 30,
-            moveSpeed: 100, // px/s
+            moveSpeed: 100,
             damage: 15,
             sightRange: 10 * 32,
             attackRange: 1.5 * 32,
             hurtDuration: 600, 
-            attackCooldown: 1000 // ДОДАНО: Перезарядка атаки ворога (мс)
+            attackCooldown: 1000
         };
 
         this.isDead = false;
         this.hurtTimer = 0;
         this.attackTimer = 0;
-        this.attackCooldownTimer = 0; // ДОДАНО: Таймер перезарядки атаки
-        this.attackDuration = 500; // Це час, протягом якого ворог перебуває в стані ATTACK
+        this.attackCooldownTimer = 0;
+        this.attackDuration = 500;
 
         this.state = 'PATROL';
 
@@ -43,11 +45,9 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
             this.setVisible(true); 
         }
 
-        // --- ДОДАНО: Оновлення таймера перезарядки атаки ---
         if (this.attackCooldownTimer > 0) {
             this.attackCooldownTimer -= delta;
         }
-        // -------------------------------------------------
 
         switch (this.state) {
             case 'PATROL':
@@ -74,13 +74,10 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
 
             case 'ATTACK':
                 this.body.setVelocity(0, 0);
-                // --- ДОДАНО: Логіка атаки гравця у стані ATTACK ---
                 if (this.attackCooldownTimer <= 0) {
-                    this.attackPlayer(); // Наносимо урон гравцю
-                    this.attackCooldownTimer = this.stats.attackCooldown; // Скидаємо таймер перезарядки
+                    this.attackPlayer();
+                    this.attackCooldownTimer = this.stats.attackCooldown;
                 }
-                // ------------------------------------------------
-
                 this.attackTimer -= delta;
                 if (this.attackTimer <= 0) {
                     this.setState('CHASE');
@@ -115,7 +112,6 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
             case 'ATTACK':
                 this.setTint(0xff0000);
                 this.attackTimer = this.stats.attackDuration;
-                // При вході в ATTACK стан, дозволяємо одразу атакувати, якщо кулдаун готовий
                 if (this.attackCooldownTimer <= 0) {
                      this.attackPlayer();
                      this.attackCooldownTimer = this.stats.attackCooldown;
@@ -130,6 +126,9 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
                 this.isDead = true;
                 this.body.setEnable(false);
                 this.setVisible(false);
+                // --- ДОДАНО: Виклик системи здобичі ---
+                this.onDeathDropItems();
+                // ------------------------------------
                 break;
         }
     }
@@ -150,16 +149,12 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    // --- ДОДАНО: Метод атаки гравця ---
     attackPlayer() {
-        // Перевіряємо, чи гравець живий і невразимий
         if (this.player && !this.player.isDead && this.player.invulnerableTimer <= 0) {
             this.player.takeDamage(this.stats.damage);
-            // Тут можна додати ефект атаки (анімація, звук)
             console.log("Hornet attacked player!");
         }
     }
-    // ---------------------------------
 
     getDistanceToPlayer() {
         if (!this.player || !this.player.body) return Infinity;
@@ -171,4 +166,35 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         const angle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y);
         return { x: Math.cos(angle), y: Math.sin(angle) };
     }
+
+    // --- ДОДАНО: Метод для випадіння предметів при смерті ---
+    onDeathDropItems() {
+        // Таблиця 3.1: Зважена таблиця випадіння
+        const dropTable = [
+            { item: ItemHoneyShard, weight: 80 }, // 80% шанс на мед
+            { item: null, weight: 20 }           // 20% шанс нічого
+        ];
+
+        const totalWeight = dropTable.reduce((sum, entry) => sum + entry.weight, 0);
+        const randomRoll = Phaser.Math.Between(0, totalWeight - 1); // Випадкове число від 0 до (загальна вага - 1)
+
+        let currentWeight = 0;
+        for (const entry of dropTable) {
+            currentWeight += entry.weight;
+            if (randomRoll < currentWeight) {
+                if (entry.item) {
+                    // Створюємо предмет у позиції ворога
+                    // Зверніть увагу: ми передаємо this.scene, щоб ItemHoneyShard мав доступ до сцени
+                    const droppedItem = new entry.item(this.scene, this.x, this.y);
+                    // Додаємо предмет до групи предметів у сцені
+                    this.scene.honeyShards.add(droppedItem);
+                    console.log(`Hornet dropped a ${droppedItem.name}!`);
+                } else {
+                    console.log("Hornet dropped nothing.");
+                }
+                return; // Предмет випав, виходимо
+            }
+        }
+    }
+    // ----------------------------------------------------
 }
