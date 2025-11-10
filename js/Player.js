@@ -1,184 +1,209 @@
 // js/Player.js
 
-class Player extends Phaser.Physics.Arcade.Sprite {
-
-    // Оновлюємо конструктор, щоб він приймав об'єкти хітбоксів, створені у сцені
-    constructor(scene, x, y, spearHitbox, aoeHitbox) {
+export class Player extends Phaser.Physics.Arcade.Sprite {
+    constructor(scene, x, y) {
         super(scene, x, y, 'player_placeholder');
         this.scene = scene;
 
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
-        // --- Реалізація Таблиці 2.1: Параметри фізики --- [1]
         this.body.setMaxVelocity(GDD_CONFIG.MAX_MOVE_SPEED, GDD_CONFIG.MAX_FALL_SPEED);
         this.body.setDragX(GDD_CONFIG.HORIZONTAL_DECELERATION);
         this.setCollideWorldBounds(true);
 
-        // --- Реалізація Таблиці 2.2: Кінцевий автомат (FSM) --- [1]
-        this.playerState = 'IDLE'; // Початковий стан
-        this.facing = 1; // 1 = вправо, -1 = вліво
+        this.playerState = 'IDLE';
+        this.facing = 1;
 
-        // --- Налаштування керування (ОНОВЛЕНО) ---
-        // GDD 2.1: 'Керований політ' -> W [1]
+        this.stats = {
+            hp: 100, 
+            maxHp: 100,
+            invulnerableDuration: 500
+        };
+        this.isDead = false;
+        this.invulnerableTimer = 0;
+
         this.flightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
-        
-        // GDD 2.1: Горизонтальний рух -> A/D [1]
         this.moveLeftKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
-        this.moveRightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D); // Оновлено з S на D
+        this.moveRightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
 
-        // Керування атаками тепер обробляється через мишу (див. handleFSM)
-
-        // --- Реалізація Таблиці 2.3: Кулдауни --- [1]
-        this.spearCooldown = 500; // 0.5s [1]
-        this.aoeCooldown = 10000; // 10.0s [1]
+        this.spearCooldown = 500;
+        this.aoeCooldown = 10000;
         
-        this.nextSpearTime = 0; // Час, коли атака буде готова
+        this.nextSpearTime = 0;
         this.nextAoeTime = 0;
 
-        // --- Реалізація Таблиці 2.3: Hitbox-и --- [1]
-        this.spearHitbox = spearHitbox;
-        this.aoeHitbox = aoeHitbox;
+        // --- ОНОВЛЕНО: ЗНАЧЕННЯ УРОНУ ТУТ ---
+        this.spearDamage = 10; // Було 2, тепер 10
+        this.aoeDamage = 20;  // Було 5, тепер 20
+        // ------------------------------------
+
+        this.spearHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox');
+        this.spearHitbox.body.setAllowGravity(false).setEnable(false);
+        this.spearHitbox.setVisible(false);
+        this.spearHitbox.name = 'PLAYER_PROJECTILE';
+        this.spearHitbox.parentPlayer = this;
+
+        this.aoeHitbox = this.scene.physics.add.sprite(0, 0, 'aoe_hitbox');
+        this.aoeHitbox.body.setAllowGravity(false).setEnable(false);
+        this.aoeHitbox.body.setCircle(64);
+        this.aoeHitbox.setVisible(false);
+        this.aoeHitbox.name = 'PLAYER_PROJECTILE';
+        this.aoeHitbox.parentPlayer = this;
     }
 
-    update() {
-        // Порядок важливий: FSM вирішує стан, фізика діє на основі стану
+    // ... (решта файлу Player.js залишається без змін) ...
+
+    update(time, delta) {
+        if (this.isDead) { 
+            return;
+        }
+
+        if (this.invulnerableTimer > 0) {
+            this.invulnerableTimer -= delta;
+            this.setVisible(!this.visible);
+        } else {
+            this.setVisible(true);
+        }
+
         this.handleFSM();
         this.handlePhysics();
         this.handleVelocityClamping();
         
-        // Хітбокси повинні слідувати за гравцем, навіть коли вимкнені
         this.updateHitboxPositions();
     }
 
     handleFSM() {
-        // Не дозволяємо нові дії, поки не завершиться атака [1]
         if (this.playerState === 'ATTACK_SPEAR' ||
            this.playerState === 'ATTACK_AOE') {
             return; 
         }
 
-        // --- Перевірка Атак (ОНОВЛЕНО: Керування мишею) ---
         const pointer = this.scene.input.activePointer;
-        // GDD 2.3: Звичайна атака -> ЛКМ [1]
-        const attackSpearInput = pointer.leftButtonDown();   // Оновлено з rightButtonDown()
-        // GDD 2.3: АОЕ атака -> ПКМ [1]
-        const attackAoeInput = pointer.rightButtonDown(); // Оновлено з leftButtonDown()
+        const attackSpearInput = pointer.leftButtonDown();
+        const attackAoeInput = pointer.rightButtonDown();
         const currentTime = this.scene.time.now;
 
-        // GDD 2.2: Умова: Input.AttackSpear == pressed... [1]
         if (attackSpearInput && currentTime > this.nextSpearTime) {
             this.enterState('ATTACK_SPEAR');
-            return; // Вийти з FSM
+            return;
         }
 
-        // GDD 2.2: Умова: Input.AttackAOE == pressed... [1]
         if (attackAoeInput && currentTime > this.nextAoeTime) {
             this.enterState('ATTACK_AOE');
-            return; // Вийти з FSM
+            return;
         }
 
-        // --- Логіка Руху (ОНОВЛЕНО: W/A/D) ---
-        const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0)); // A/D
-        const flightInput = this.flightKey.isDown; // W
+        const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0));
+        const flightInput = this.flightKey.isDown;
 
         switch (this.playerState) {
             case 'IDLE':
-                // GDD 2.2: Перехід IDLE -> FLY_MOVE [1]
-                if (horizontalInput!== 0 ||
-                   flightInput) {
+                if (horizontalInput !== 0 ||
+                    flightInput) {
                     this.enterState('FLY_MOVE');
                 }
                 break;
             
             case 'FLY_MOVE':
-                // GDD 2.2: Перехід FLY_MOVE -> IDLE [1]
-                if (horizontalInput === 0 &&!flightInput) {
+                if (horizontalInput === 0 && !flightInput) {
                     this.enterState('IDLE');
                 }
+                break;
+            case 'DEAD':
                 break;
         }
     }
 
-    // Нова функція для керування входом у стани
     enterState(newState) {
+        if (this.playerState === newState) return;
+
+        if (this.playerState === 'ATTACK_SPEAR') {
+            this.deactivateHitbox('spear');
+        } else if (this.playerState === 'ATTACK_AOE') {
+            this.deactivateHitbox('aoe');
+        }
+
         this.playerState = newState;
         const currentTime = this.scene.time.now;
 
         switch (newState) {
             case 'ATTACK_SPEAR':
-                // GDD 2.3: Cooldown 0.5s, ActiveDuration 0.2s [1]
                 this.nextSpearTime = currentTime + this.spearCooldown;
-                this.stopMovement(); // Атака блокує рух [1]
+                this.stopMovement();
                 this.activateHitbox('spear');
 
-                // GDD 2.2: Event.AnimationFinished -> IDLE (імітуємо таймером) [1]
-                this.scene.time.delayedCall(200, () => { // 0.2s = 200ms
+                this.scene.time.delayedCall(200, () => {
                     this.enterState('IDLE');
-                    this.deactivateHitbox('spear');
-                }, this);
+                }, [], this);
                 break;
 
             case 'ATTACK_AOE':
-                // GDD 2.3: Cooldown 10.0s, ActiveDuration 0.5s [1]
                 this.nextAoeTime = currentTime + this.aoeCooldown;
-                this.stopMovement(); // Атака блокує рух [1]
+                this.stopMovement();
                 this.activateHitbox('aoe');
 
-                // GDD 2.2: Event.AnimationFinished -> IDLE (імітуємо таймером) [1]
-                this.scene.time.delayedCall(500, () => { // 0.5s = 500ms
+                this.scene.time.delayedCall(500, () => {
                     this.enterState('IDLE');
-                    this.deactivateHitbox('aoe');
-                }, this);
+                }, [], this);
                 break;
 
             case 'IDLE':
-                this.stopMovement();
+                this.setAcceleration(0);
                 break;
             
             case 'FLY_MOVE':
-                // Немає спеціальної логіки
+                break;
+
+            case 'DEAD':
+                this.isDead = true;
+                this.body.setEnable(false);
+                this.setVelocity(0);
+                this.setAcceleration(0);
+                console.log("Player is dead!");
                 break;
         }
     }
 
     handlePhysics() {
-        // Не обробляємо фізику руху, якщо гравець атакує
         if (this.playerState === 'ATTACK_SPEAR' ||
-           this.playerState === 'ATTACK_AOE') {
+           this.playerState === 'ATTACK_AOE' ||
+           this.playerState === 'DEAD') {
             return;
         }
 
-        // --- ОНОВЛЕНО: W/A/D ---
-        const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0)); // A/D
-        const flightInput = this.flightKey.isDown; // W
+        const horizontalInput = (this.moveLeftKey.isDown? -1 : (this.moveRightKey.isDown? 1 : 0));
+        const flightInput = this.flightKey.isDown;
 
         if (this.playerState === 'FLY_MOVE') {
-            if (horizontalInput < 0) { // A
+            if (horizontalInput < 0) {
                 this.setAccelerationX(-GDD_CONFIG.HORIZONTAL_ACCELERATION);
-                this.facing = -1; // Оновлюємо напрямок
-            } else if (horizontalInput > 0) { // D (Оновлено)
+                this.facing = -1;
+            } else if (horizontalInput > 0) {
                 this.setAccelerationX(GDD_CONFIG.HORIZONTAL_ACCELERATION);
-                this.facing = 1; // Оновлюємо напрямок
+                this.facing = 1;
             } else {
                 this.setAccelerationX(0);
             }
 
-            if (flightInput) { // W
-                // GDD 2.1: FlightThrust [1]
-                this.setAccelerationY(-GDD_CONFIG.FLIGHT_THRUST - GDD_CONFIG.WORLD_GRAVITY);
+            if (flightInput) {
+                this.setAccelerationY(-GDD_CONFIG.FLIGHT_THRUST); 
             } else {
                 this.setAccelerationY(0);
             }
+        } else {
+            this.setAccelerationX(0);
+            this.setAccelerationY(0);
         }
     }
     
     stopMovement() {
-        this.setAcceleration(0, 0);
+        this.setVelocity(0);
+        this.setAcceleration(0);
     }
 
     activateHitbox(type) {
-        this.updateHitboxPositions(); // Оновити позицію перед ввімкненням
+        this.updateHitboxPositions();
         if (type === 'spear') {
             this.spearHitbox.body.setEnable(true);
             this.spearHitbox.setVisible(true);
@@ -199,18 +224,30 @@ class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     updateHitboxPositions() {
-        // GDD 2.3: Spear Offset 1.0, Size 1.5. [1]
-        const spearX = this.x + (this.facing * 48);
-        this.spearHitbox.setPosition(spearX, this.y);
-
-        // GDD 2.3: AOE Radius 2.0. [1]
+        const spearXOffset = this.facing === 1 ? (this.width / 2) + (this.spearHitbox.width / 2) : -(this.width / 2) - (this.spearHitbox.width / 2);
+        this.spearHitbox.setPosition(this.x + spearXOffset, this.y);
         this.aoeHitbox.setPosition(this.x, this.y);
     }
 
     handleVelocityClamping() {
-        // GDD 2.1: MaxFlightSpeed: 8.0 [1]
         if (this.body.velocity.y < -GDD_CONFIG.MAX_FLIGHT_SPEED) {
             this.body.setVelocityY(-GDD_CONFIG.MAX_FLIGHT_SPEED);
+        }
+    }
+
+    takeDamage(amount) {
+        if (this.isDead || this.invulnerableTimer > 0) {
+            return;
+        }
+
+        this.stats.hp -= amount;
+        console.log(`Player took ${amount} damage, HP is now ${this.stats.hp}`);
+
+        if (this.stats.hp <= 0) {
+            this.stats.hp = 0;
+            this.enterState('DEAD');
+        } else {
+            this.invulnerableTimer = this.stats.invulnerableDuration;
         }
     }
 }
