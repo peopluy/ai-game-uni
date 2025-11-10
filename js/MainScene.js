@@ -5,6 +5,7 @@ import { HornetMelee } from './HornetMelee.js';
 import { ItemHoneyShard } from './ItemHoneyShard.js';
 import { HornetRanged } from './HornetRanged.js';
 import { EnemyProjectile } from './EnemyProjectile.js';
+import { HornetFast } from './HornetFast.js';
 
 export class MainScene extends Phaser.Scene {
     constructor() {
@@ -55,14 +56,19 @@ export class MainScene extends Phaser.Scene {
         graphics.generateTexture('honey_shard_placeholder', 32, 32);
         graphics.clear();
 
-        graphics.fillStyle(0x8b008b); // Dark Magenta (Ranged Hornet)
+        graphics.fillStyle(0x8b008b); 
         graphics.fillRect(0, 0, 40, 40);
         graphics.generateTexture('hornet_ranged_placeholder', 40, 40);
         graphics.clear();
 
-        graphics.fillStyle(0x800000); // Maroon (Enemy Projectile)
+        graphics.fillStyle(0x800000); 
         graphics.fillCircle(10, 10, 10);
         graphics.generateTexture('enemy_projectile_placeholder', 20, 20);
+        graphics.clear();
+
+        graphics.fillStyle(0x008000); 
+        graphics.fillRect(0, 0, 40, 40);
+        graphics.generateTexture('hornet_fast_placeholder', 40, 40);
         graphics.clear();
 
         graphics.destroy(); 
@@ -86,15 +92,18 @@ export class MainScene extends Phaser.Scene {
         this.player = new Player(this, 400, 300);
         this.physics.add.collider(this.player, this.worldSolid);
         
-        // --- ОНОВЛЕНО: Група для ворогів ---
         this.enemies = this.physics.add.group({
-            allowGravity: false // <-- ВИПРАВЛЕННЯ для HornetRanged (і HornetMelee)
+            allowGravity: false 
         });
+        
         this.hornet = new HornetMelee(this, 100, 100, this.player);
         this.enemies.add(this.hornet);
 
         this.hornetRanged = new HornetRanged(this, 700, 100, this.player);
         this.enemies.add(this.hornetRanged);
+
+        this.hornetFast = new HornetFast(this, 400, 500, this.player); 
+        this.enemies.add(this.hornetFast);
         
         this.physics.add.collider(this.enemies, this.worldSolid);
         this.physics.add.collider(this.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
@@ -103,20 +112,17 @@ export class MainScene extends Phaser.Scene {
         this.physics.add.overlap(this.player.aoeHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
 
         this.honeyShards = this.physics.add.group({
-            allowGravity: false, // (Тут це вже було, все вірно)
+            allowGravity: false,
             runChildUpdate: false 
         });
         this.physics.add.overlap(this.player, this.honeyShards, this.handlePlayerCollectHoneyShard, null, this);
 
-        // --- ОНОВЛЕНО: Група для снарядів ворога ---
         this.enemyProjectiles = this.physics.add.group({
             runChildUpdate: false,
-            allowGravity: false // <-- ВИПРАВЛЕННЯ для снарядів
+            allowGravity: false 
         });
-        
         this.physics.add.overlap(this.player, this.enemyProjectiles, this.handlePlayerProjectileOverlap, null, this);
         
-        // ... (код UI залишається без змін) ...
         const uiTextStyle = { fontSize: '18px', fill: '#ffffff' };
         this.add.text(580, 20, 'Керування:', uiTextStyle);
         this.add.text(580, 40, 'W / A / D: Рух', uiTextStyle);
@@ -129,13 +135,15 @@ export class MainScene extends Phaser.Scene {
         this.hornetStateText = this.add.text(20, 130, `Melee Hornet State: ${this.hornet.state}`, uiTextStyle);
         this.hornetRangedHpText = this.add.text(20, 160, `Ranged Hornet HP: ${this.hornetRanged.stats.hp}`, uiTextStyle);
         this.hornetRangedStateText = this.add.text(20, 190, `Ranged Hornet State: ${this.hornetRanged.state}`, uiTextStyle);
+        this.hornetFastHpText = this.add.text(20, 220, `Fast Hornet HP: ${this.hornetFast.stats.hp}`, uiTextStyle);
+        this.hornetFastStateText = this.add.text(20, 250, `Fast Hornet State: ${this.hornetFast.state}`, uiTextStyle);
     }
 
     update(time, delta) {
-        // ... (код update залишається без змін) ...
         this.player.update(time, delta);
         this.enemies.children.each(function(enemy) {
-            if (enemy.update) {
+            // Перевіряємо, чи об'єкт ще не був знищений, перш ніж оновлювати його
+            if (enemy && !enemy.isDead && enemy.update) { 
                 enemy.update(time, delta);
             }
         });
@@ -146,17 +154,39 @@ export class MainScene extends Phaser.Scene {
         this.hornetStateText.setText(`Melee Hornet State: ${this.hornet.state}`);
         this.hornetRangedHpText.setText(`Ranged Hornet HP: ${this.hornetRanged.stats.hp}`);
         this.hornetRangedStateText.setText(`Ranged Hornet State: ${this.hornetRanged.state}`);
-    }
-
-    handlePlayerEnemyCollision(player, enemy) {
-        // ... (код handlePlayerEnemyCollision залишається без змін) ...
-        if (enemy.state !== 'ATTACK' && !player.isDead && player.invulnerableTimer <= 0) {
-            player.takeDamage(enemy.stats.damage);
+        
+        // Оновлюємо UI лише якщо ворог ще не був знищений (для Fast Hornet)
+        if (this.hornetFast && !this.hornetFast.isDead) {
+            this.hornetFastHpText.setText(`Fast Hornet HP: ${this.hornetFast.stats.hp}`);
+            this.hornetFastStateText.setText(`Fast Hornet State: ${this.hornetFast.state}`);
+        } else {
+            this.hornetFastHpText.setText(`Fast Hornet HP: DEAD`);
+            this.hornetFastStateText.setText(`Fast Hornet State: DEAD`);
         }
     }
 
+    handlePlayerEnemyCollision(player, enemy) {
+        if (!player.isDead && player.invulnerableTimer <= 0) {
+            // Вороги дальнього бою (HornetRanged) не завдають урон при контакті, їх урон - це снаряди
+            if (enemy.name === 'ENEMY_RANGED') {
+                return; // Ranged Hornet не завдає контактний урон
+            }
+            // Швидкий ворог (HornetFast) завдає урон, якщо він НЕ відступає і НЕ патрулює
+            if (enemy.name === 'ENEMY_FAST' && enemy.state !== 'RETREAT' && enemy.state !== 'PATROL') {
+                player.takeDamage(enemy.stats.damage);
+            } 
+            // Ворог ближнього бою (HornetMelee) завдає урон, якщо він НЕ в стані ATTACK
+            else if (enemy.name === 'ENEMY' && enemy.state !== 'ATTACK') {
+                 player.takeDamage(enemy.stats.damage);
+            }
+            // Загальний випадок для будь-якого ворога, який має урон при контакті і не вказаний вище
+            // Якщо вище не було повернення, значить ворог може завдати урон
+            // Однак, краще бути явним. У нашому випадку, лише Melee та Fast (у деяких станах) завдають контактний урон.
+        }
+    }
+
+    // ... (решта методів: handlePlayerAttackEnemyOverlap, handlePlayerCollectHoneyShard, handlePlayerProjectileOverlap - без змін) ...
     handlePlayerAttackEnemyOverlap(projectile, enemy) {
-        // ... (код handlePlayerAttackEnemyOverlap залишається без змін) ...
         if (projectile.body.enable && !enemy.isDead && enemy.state !== 'HURT') {
             let damage = 0;
             if (projectile === this.player.spearHitbox) {
@@ -174,12 +204,10 @@ export class MainScene extends Phaser.Scene {
     }
 
     handlePlayerCollectHoneyShard(player, honeyShard) {
-        // ... (код handlePlayerCollectHoneyShard залишається без змін) ...
         player.collectItem(honeyShard);
     }
 
     handlePlayerProjectileOverlap(player, projectile) {
-        // ... (код handlePlayerProjectileOverlap залишається без змін) ...
         if (!player.isDead && player.invulnerableTimer <= 0) {
             player.takeDamage(projectile.damage);
             projectile.destroy(); 
