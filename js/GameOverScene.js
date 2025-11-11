@@ -5,6 +5,11 @@ export class GameOverScene extends Phaser.Scene {
         super({ key: 'GameOverScene' });
     }
 
+    init(data) {
+        this.fromScene = data.fromScene || 'Level1Scene'; 
+        console.log(`GameOverScene loaded from: ${this.fromScene}`);
+    }
+
     create() {
         const cameraWidth = this.cameras.main.width;
         const cameraHeight = this.cameras.main.height;
@@ -29,50 +34,43 @@ export class GameOverScene extends Phaser.Scene {
             .setOrigin(0.5)
             .setScrollFactor(0);
 
-        // 1. "Retry (Checkpoint)" -> НЕ ОЧИЩУЄ
+        // 1. "Retry (Checkpoint)" -> ПЕРЕЗАПУСКАЄ ПОТОЧНИЙ РІВЕНЬ З ОСТАННЬОГО ЧЕКПОЇНТА
         const retryButton = this.add.text(cameraWidth / 2, cameraHeight / 2, 'Retry (Checkpoint)', buttonStyle)
             .setOrigin(0.5)
             .setInteractive({ useHandCursor: true })
             .setScrollFactor(0);
         retryButton.on('pointerdown', () => {
-            // НЕ ОЧИЩУЄМО. Просто перезапускаємо сцену.
-            this.scene.stop('Level1Scene'); 
+            this.scene.stop(this.fromScene); 
             this.scene.stop();              
-            this.scene.start('Level1Scene'); 
+            this.scene.start(this.fromScene, { newGame: false }); // Перезапускаємо поточний рівень, не очищуючи чекпоїнт (він завантажиться з localStorage)
         });
         retryButton.on('pointerover', () => retryButton.setStyle({ fill: '#ffff00' }));
         retryButton.on('pointerout', () => retryButton.setStyle({ fill: '#ffffff' }));
 
-        // 2. "Restart Game" -> ОЧИЩУЄ
+        // 2. "Restart Game" -> ЗАВЖДИ ПОЧИНАЄ ГРУ З LEVEL 1
         const restartButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 80, 'Restart Game', buttonStyle)
             .setOrigin(0.5)
             .setInteractive({ useHandCursor: true })
             .setScrollFactor(0);
         restartButton.on('pointerdown', () => {
-            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
-            localStorage.removeItem('lastCheckpointX');
-            localStorage.removeItem('lastCheckpointY');
-            // ------------------------------------
-            this.scene.stop('Level1Scene');
+            this.scene.stop(this.fromScene); // Зупиняємо поточну сцену
             this.scene.stop();
-            this.scene.start('Level1Scene');
+            // --- ОНОВЛЕНО: ЗАВЖДИ ЗАПУСКАЄМО Level1Scene ---
+            this.scene.start('Level1Scene', { newGame: true }); // Завжди починаємо з Level1Scene і очищуємо чекпоїнти
+            // ------------------------------------------
         });
         restartButton.on('pointerover', () => restartButton.setStyle({ fill: '#ffff00' }));
         restartButton.on('pointerout', () => restartButton.setStyle({ fill: '#ffffff' }));
 
-        // 3. "Quit to Menu" -> ОЧИЩУЄ
+        // 3. "Quit to Menu" -> Вихід в головне меню (також очищує чекпоїнти)
         const quitButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 160, 'Quit to Menu', { ...buttonStyle, fontSize: '36px', fill: '#cccccc' })
             .setOrigin(0.5)
             .setInteractive({ useHandCursor: true })
             .setScrollFactor(0);
         quitButton.on('pointerdown', () => {
-            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
-            localStorage.removeItem('lastCheckpointX');
-            localStorage.removeItem('lastCheckpointY');
-            // ------------------------------------
-            this.scene.stop('Level1Scene');
+            this.scene.stop(this.fromScene);
             this.scene.stop();
-            this.scene.start('MainMenuScene');
+            this.scene.start('MainMenuScene'); 
         });
         quitButton.on('pointerover', () => quitButton.setStyle({ fill: '#ffffff' }));
         quitButton.on('pointerout', () => quitButton.setStyle({ fill: '#cccccc' }));

@@ -5,6 +5,13 @@ export class PauseScene extends Phaser.Scene {
         super({ key: 'PauseScene' });
     }
 
+    // --- ДОДАНО МЕТОД INIT ---
+    init(data) {
+        this.fromScene = data.fromScene || 'Level1Scene';
+        console.log(`PauseScene loaded from: ${this.fromScene}`);
+    }
+    // ------------------------
+
     create() {
         const cameraWidth = this.cameras.main.width;
         const cameraHeight = this.cameras.main.height;
@@ -36,13 +43,11 @@ export class PauseScene extends Phaser.Scene {
             .setInteractive({ useHandCursor: true })
             .setScrollFactor(0);
         restartButton.on('pointerdown', () => {
-            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
-            localStorage.removeItem('lastCheckpointX');
-            localStorage.removeItem('lastCheckpointY');
-            // ------------------------------------
-            this.scene.stop('Level1Scene');
+            // --- ОНОВЛЕНО ---
+            this.scene.stop(this.fromScene);
             this.scene.stop();
-            this.scene.start('Level1Scene');
+            this.scene.start(this.fromScene, { newGame: true });
+            // ----------------
         });
 
         // Кнопка Quit to Menu (Очищує чекпойнт)
@@ -51,22 +56,20 @@ export class PauseScene extends Phaser.Scene {
             .setInteractive({ useHandCursor: true })
             .setScrollFactor(0);
         quitButton.on('pointerdown', () => {
-            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
-            localStorage.removeItem('lastCheckpointX');
-            localStorage.removeItem('lastCheckpointY');
-            // ------------------------------------
-            this.scene.stop('Level1Scene'); 
+            // --- ОНОВЛЕНО ---
+            this.scene.stop(this.fromScene); 
             this.scene.stop();
-            this.scene.start('MainMenuScene'); 
+            this.scene.start('MainMenuScene'); // MainMenuScene завжди запускає newGame: true
+            // ----------------
         });
 
-        this.add.text(cameraWidth / 2, cameraHeight - 50, 'Натисніть ESC для паузи/продовження', { fontSize: '18px', fill: '#cccccc' })
-            .setOrigin(0.5)
-            .setScrollFactor(0);
+        this.input.keyboard.on('keydown-ESC', this.resumeGame, this);
     }
     
     resumeGame() {
         this.scene.stop(); 
-        this.scene.resume('Level1Scene'); 
+        // --- ОНОВЛЕНО ---
+        this.scene.resume(this.fromScene); // Відновлюємо правильну сцену
+        // ----------------
     }
 }

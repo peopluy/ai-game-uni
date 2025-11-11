@@ -1,5 +1,4 @@
 // js/Level1Scene.js
-
 import { Player } from './Player.js';
 import { HornetMelee } from './HornetMelee.js';
 import { HornetRanged } from './HornetRanged.js';
@@ -12,11 +11,25 @@ export class Level1Scene extends Phaser.Scene {
     constructor() {
         super({ key: 'Level1Scene' });
         this.gameOver = false;
-        // Видаляємо this.lastCheckpointX/Y з конструктора, 
-        // вони тепер визначаються тільки в create
+        this.lastCheckpointX = null;
+        this.lastCheckpointY = null;
     }
 
-    // --- ВИДАЛЕНО МЕТОД INIT ---
+    init(data) {
+        console.log('Level1Scene init data:', data);
+        const isNewGame = data && data.newGame === true;
+        if (isNewGame) {
+            console.log('Detected new game: clearing checkpoints.');
+            localStorage.removeItem('lastCheckpointX');
+            localStorage.removeItem('lastCheckpointY');
+            this.lastCheckpointX = null;
+            this.lastCheckpointY = null;
+        } else {
+            console.log('Detected resume/retry: attempting to load checkpoint.');
+            this.lastCheckpointX = parseFloat(localStorage.getItem('lastCheckpointX')) || null;
+            this.lastCheckpointY = parseFloat(localStorage.getItem('lastCheckpointY')) || null;
+        }
+    }
 
     preload() {
         // ... (код preload залишається без змін) ...
@@ -61,6 +74,10 @@ export class Level1Scene extends Phaser.Scene {
         graphics.fillRect(0, 0, 64, 128); 
         graphics.generateTexture('checkpoint_placeholder', 64, 128);
         graphics.clear();
+        graphics.fillStyle(0x00ff00, 0.7);
+        graphics.fillRect(0, 0, 64, 128); 
+        graphics.generateTexture('level_exit_placeholder', 64, 128);
+        graphics.clear();
         graphics.destroy(); 
     }
 
@@ -76,49 +93,40 @@ export class Level1Scene extends Phaser.Scene {
             allowGravity: false 
         });
         this.checkpoints = this.physics.add.staticGroup();
+        this.levelExits = this.physics.add.staticGroup();
 
-        // --- ОНОВЛЕНО: Логіка спавну гравця в create() ---
-        // Ми ЗАВЖДИ завантажуємо з localStorage.
-        // Якщо кнопки "Start Game" або "Restart" очистили його, тут буде null.
-        // Якщо кнопка "Retry" НЕ очистила його, тут будуть значення чекпойнта.
-        const lastCheckpointX = parseFloat(localStorage.getItem('lastCheckpointX')) || null;
-        const lastCheckpointY = parseFloat(localStorage.getItem('lastCheckpointY')) || null;
-        
-        let playerStartX = lastCheckpointX !== null ? lastCheckpointX : 150;
-        let playerStartY = lastCheckpointY !== null ? lastCheckpointY - 50 : 800; 
-        
+        let playerStartX = this.lastCheckpointX !== null ? this.lastCheckpointX : 150;
+        let playerStartY = this.lastCheckpointY !== null ? this.lastCheckpointY - 50 : 800; 
         this.player = new Player(this, playerStartX, playerStartY); 
         this.physics.add.collider(this.player, this.worldSolid);
-        // ---------------------------------
 
-        // [Зона 1: Безпека]
         this.worldSolid.create(200, 950, 'wall_placeholder').setScale(10, 1).refreshBody();
         this.worldSolid.create(10, 850, 'wall_placeholder').setScale(1, 10).refreshBody();
 
-        // Контрольна точка 1 (на початку)
         const checkpoint1 = new Checkpoint(this, 150, 900, 1);
         this.checkpoints.add(checkpoint1);
 
-        // ... (решта коду створення рівня) ...
         this.worldSolid.create(400, 750, 'wall_placeholder').setScale(4, 1).refreshBody(); 
         this.worldSolid.create(600, 600, 'wall_placeholder').setScale(3, 1).refreshBody(); 
         this.worldSolid.create(850, 450, 'wall_placeholder').setScale(5, 1).refreshBody(); 
         this.worldSolid.create(700, 900, 'wall_placeholder').setScale(8, 1).refreshBody(); 
         const hornet1 = new HornetMelee(this, 700, 800, this.player);
         this.enemies.add(hornet1);
-        const checkpoint2 = new Checkpoint(this, 800, 800, 2);
-        this.checkpoints.add(checkpoint2);
+        
         this.worldSolid.create(1300, 850, 'wall_placeholder').setScale(10, 1).refreshBody(); 
         const hornet2 = new HornetMelee(this, 1250, 750, this.player);
         const hornet3 = new HornetMelee(this, 1350, 750, this.player);
         this.enemies.add(hornet2);
         this.enemies.add(hornet3);
+        
         this.worldSolid.create(1600, 700, 'wall_placeholder').setScale(3, 1).refreshBody();
-        const checkpoint3 = new Checkpoint(this, 1600, 600, 3);
-        this.checkpoints.add(checkpoint3);
+
         this.worldSolid.create(1800, 750, 'wall_placeholder').setScale(5, 1).refreshBody(); 
         const hornetRanged1 = new HornetRanged(this, 1800, 650, this.player);
         this.enemies.add(hornetRanged1);
+        
+        const levelExit = this.add.sprite(1850, 650, 'level_exit_placeholder').setAlpha(0.5);
+        this.levelExits.add(levelExit);
         
         this.honeyShards = this.physics.add.group({
             allowGravity: false,
@@ -129,7 +137,6 @@ export class Level1Scene extends Phaser.Scene {
             allowGravity: false 
         });
 
-        // --- ОБРОБКА КОЛІЗІЙ ---
         this.physics.add.collider(this.enemies, this.worldSolid);
         this.physics.add.collider(this.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
         this.physics.add.overlap(this.player.spearHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
@@ -137,8 +144,8 @@ export class Level1Scene extends Phaser.Scene {
         this.physics.add.overlap(this.player, this.honeyShards, this.handlePlayerCollectHoneyShard, null, this);
         this.physics.add.overlap(this.player, this.enemyProjectiles, this.handlePlayerProjectileOverlap, null, this);
         this.physics.add.overlap(this.player, this.checkpoints, this.handlePlayerCheckpointOverlap, null, this);
+        this.physics.add.overlap(this.player, this.levelExits, this.handleLevelExit, null, this);
 
-        // --- Камера та HUD ---
         this.cameras.main.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height);
         this.cameras.main.startFollow(this.player, true, 0.05, 0.05);
 
@@ -164,10 +171,7 @@ export class Level1Scene extends Phaser.Scene {
         this.add.text(580, 60, 'ЛКМ: Атака Списом', uiTextStyle).setScrollFactor(0);
         this.add.text(580, 80, 'ПКМ: Атака AOE', uiTextStyle).setScrollFactor(0);
 
-        // --- Слухач подій для активації контрольних точок ---
         this.events.on('checkpointActivated', (id, x, y) => {
-            // Ми більше не використовуємо this.lastCheckpointX/Y в цій сцені,
-            // ми записуємо напряму в localStorage для наступного завантаження.
             localStorage.setItem('lastCheckpointX', x);
             localStorage.setItem('lastCheckpointY', y);
             console.log(`Saved checkpoint: ${id} at (${x}, ${y})`);
@@ -175,13 +179,13 @@ export class Level1Scene extends Phaser.Scene {
     }
 
     update(time, delta) {
-        // ... (код update залишається без змін) ...
         if (this.gameOver) {
             return;
         }
         if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
+            // --- ОНОВЛЕНО: Передаємо ключ сцени в PauseScene ---
             this.scene.pause();
-            this.scene.launch('PauseScene');
+            this.scene.launch('PauseScene', { fromScene: this.scene.key });
             return;
         }
         this.player.update(time, delta);
@@ -195,9 +199,12 @@ export class Level1Scene extends Phaser.Scene {
         if (this.player.isDead && !this.gameOver) {
             this.gameOver = true;
             this.scene.pause();
-            this.scene.launch('GameOverScene');
+            // --- ОНОВЛЕНО: Передаємо ключ сцени в GameOverScene ---
+            this.scene.launch('GameOverScene', { fromScene: this.scene.key });
             return;
         }
+        
+        // ... (код оновлення HUD залишається без змін) ...
         const healthPercentage = this.player.stats.hp / this.player.stats.maxHp;
         this.healthBar.clear();
         this.healthBar.fillStyle(0x00ff00, 1);
@@ -217,7 +224,14 @@ export class Level1Scene extends Phaser.Scene {
         }
     }
 
-    // ... (всі методи handle... залишаються без змін) ...
+    handleLevelExit(player, exit) {
+        if (!this.player.isDead) {
+            console.log("Level 1 Complete! Starting Level 2...");
+            this.scene.start('Level2Scene', { newGame: true });
+        }
+    }
+    
+    // ... (всі інші методи handle... залишаються без змін) ...
     handlePlayerCheckpointOverlap(player, checkpoint) {
         checkpoint.activate();
     }
