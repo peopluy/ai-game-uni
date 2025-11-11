@@ -36,8 +36,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     }
 
     update(time, delta) {
-        // ... (код update залишається без змін) ...
-        if (this.isDead) return;
+        if (this.isDead || !this.active) return; // Додано !this.active
 
         if (this.state === 'HURT') {
             this.setVisible(!this.visible); 
@@ -92,6 +91,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 this.body.setVelocity(0, 0);
                 this.hurtTimer -= delta;
                 if (this.hurtTimer <= 0) {
+                    this.clearTint(); // Повертаємо колір
                     this.setState('CHASE');
                 }
                 break;
@@ -103,7 +103,6 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     }
 
     setState(newState) {
-        // ... (код setState залишається без змін) ...
         if (this.state === newState) return;
 
         this.state = newState;
@@ -118,21 +117,27 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 this.setTint(0x4b0082);
                 break;
             case 'HURT':
-                this.setTint(0xff00ff);
+                this.setTint(0xff00ff); // Фіолетовий при пораненні
                 this.hurtTimer = this.stats.hurtDuration;
                 break;
             case 'DEAD':
                 this.setTint(0x333333);
                 this.isDead = true;
                 this.body.setEnable(false);
-                this.setVisible(false);
                 this.onDeathDropItems();
+                
+                // --- ОНОВЛЕНО: Коректне знищення ---
+                this.setActive(false);
+                this.setVisible(false);
+                this.scene.time.delayedCall(500, () => {
+                    this.destroy();
+                });
+                // ---------------------------------
                 break;
         }
     }
 
     takeDamage(amount) {
-        // ... (код takeDamage залишається без змін) ...
         if (this.isDead || this.state === 'HURT') { 
             return;
         }
@@ -149,21 +154,18 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     }
 
     getDistanceToPlayer() {
-        // ... (код getDistanceToPlayer залишається без змін) ...
-        if (!this.player || !this.player.body) return Infinity;
+        if (!this.player || !this.player.body || !this.player.active) return Infinity;
         return Phaser.Math.Distance.Between(this.x, this.y, this.player.x, this.player.y);
     }
 
     getDirectionToPlayer() {
-        // ... (код getDirectionToPlayer залишається без змін) ...
-        if (!this.player || !this.player.body) return { x: 0, y: 0 };
+        if (!this.player || !this.player.body || !this.player.active) return { x: 0, y: 0 };
         const angle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y);
         return { x: Math.cos(angle), y: Math.sin(angle) };
     }
 
     hasLineOfSight() {
-        // ... (код hasLineOfSight залишається без змін) ...
-        if (!this.player || !this.player.body) return false;
+        if (!this.player || !this.player.body || !this.player.active) return false;
 
         const line = new Phaser.Geom.Line(this.x, this.y, this.player.x, this.player.y);
         const obstacles = this.scene.worldSolid.getChildren();
@@ -180,13 +182,13 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     // --- ОНОВЛЕНО: Метод вистрілу снаряда ---
     shootProjectile() {
         if (this.player && !this.player.isDead) {
-            // 1. Створюємо снаряд (передаємо ТІЛЬКИ текстуру)
+            // 1. Створюємо снаряд
             const projectile = new EnemyProjectile(this.scene, this.x, this.y, 'enemy_projectile_placeholder');
             
-            // 2. Додаємо його до групи
+            // 2. Додаємо його до групи (це застосує 'allowGravity: false')
             this.scene.enemyProjectiles.add(projectile);
             
-            // 3. Викликаємо метод 'fire', щоб задати напрямок та УРОН
+            // 3. Викликаємо 'fire' для встановлення швидкості та УРОНУ
             projectile.fire(this.player.x, this.player.y, this.stats.damage);
             
             console.log("Ranged Hornet shot a projectile!");
@@ -195,7 +197,6 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     // ------------------------------------
 
     onDeathDropItems() {
-        // ... (код onDeathDropItems залишається без змін) ...
         const dropTable = [
             { item: ItemHoneyShard, weight: 80 },
             { item: null, weight: 20 }           

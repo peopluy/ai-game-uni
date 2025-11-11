@@ -1,4 +1,5 @@
 // js/Level2Scene.js
+
 import { Player } from './Player.js';
 import { HornetMelee } from './HornetMelee.js';
 import { HornetRanged } from './HornetRanged.js';
@@ -32,12 +33,13 @@ export class Level2Scene extends Phaser.Scene {
     }
 
     preload() {
-        // --- ЦЕЙ МЕТОД МАЄ БУТИ ПОРОЖНІМ ---
+        // --- ПОРОЖНЬО --- Активи вже завантажені в Level1Scene/MainMenuScene
     }
 
     create() {
         console.log("Level 2 Create method started!");
         this.gameOver = false;
+        this.exitMessage = null; // Для повідомлення "переможіть ворогів"
         this.physics.world.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height); 
         this.physics.world.gravity.y = window.GDD_CONFIG.WORLD_GRAVITY;
         this.input.mouse.disableContextMenu();
@@ -60,19 +62,15 @@ export class Level2Scene extends Phaser.Scene {
         this.worldSolid.create(10, 850, 'wall_placeholder').setScale(1, 10).refreshBody(); 
         const checkpointL2_1 = new Checkpoint(this, 150, 900, 1);
         this.checkpoints.add(checkpointL2_1);
-
         this.worldSolid.create(500, 700, 'wall_placeholder').setScale(3, 1).refreshBody();
         const hornetRanged1 = new HornetRanged(this, 500, 600, this.player);
         this.enemies.add(hornetRanged1);
-
         this.worldSolid.create(900, 600, 'wall_placeholder').setScale(3, 1).refreshBody();
         const hornetRanged2 = new HornetRanged(this, 900, 500, this.player);
         this.enemies.add(hornetRanged2);
-
         this.worldSolid.create(1200, 950, 'wall_placeholder').setScale(10, 1).refreshBody(); 
         const hornetFast1 = new HornetFast(this, 1200, 850, this.player);
         this.enemies.add(hornetFast1);
-
         this.worldSolid.create(1800, 800, 'wall_placeholder').setScale(5, 1).refreshBody(); 
         const levelExit = this.add.sprite(1800, 700, 'level_exit_placeholder').setAlpha(0.5);
         this.levelExits.add(levelExit);
@@ -86,6 +84,7 @@ export class Level2Scene extends Phaser.Scene {
             allowGravity: false 
         });
 
+        // --- ОБРОБКА КОЛІЗІЙ ---
         this.physics.add.collider(this.enemies, this.worldSolid);
         this.physics.add.collider(this.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
         this.physics.add.overlap(this.player.spearHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
@@ -95,10 +94,10 @@ export class Level2Scene extends Phaser.Scene {
         this.physics.add.overlap(this.player, this.checkpoints, this.handlePlayerCheckpointOverlap, null, this);
         this.physics.add.overlap(this.player, this.levelExits, this.handleLevelExit, null, this);
 
+        // --- Камера та HUD ---
         this.cameras.main.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height);
         this.cameras.main.startFollow(this.player, true, 0.05, 0.05);
 
-        // ... (Весь код для HUD залишається без змін) ...
         this.healthBarBg = this.add.graphics().setScrollFactor(0);
         this.healthBarBg.fillStyle(0x333333, 1);
         this.healthBarBg.fillRect(20, 20, 150, 20);
@@ -132,7 +131,6 @@ export class Level2Scene extends Phaser.Scene {
             return;
         }
         if (Phaser.Input.Keyboard.JustDown(this.pauseKey)) {
-            // --- ОНОВЛЕНО: Передаємо ключ сцени в PauseScene ---
             this.scene.pause();
             this.scene.launch('PauseScene', { fromScene: this.scene.key });
             return;
@@ -140,7 +138,7 @@ export class Level2Scene extends Phaser.Scene {
         this.player.update(time, delta);
         if (this.enemies) {
             this.enemies.children.each(function(enemy) {
-                if (enemy && !enemy.isDead && enemy.update) { 
+                if (enemy && enemy.active && enemy.update) { // Перевіряємо .active
                     enemy.update(time, delta);
                 }
             });
@@ -148,12 +146,9 @@ export class Level2Scene extends Phaser.Scene {
         if (this.player.isDead && !this.gameOver) {
             this.gameOver = true;
             this.scene.pause();
-            // --- ОНОВЛЕНО: Передаємо ключ сцени в GameOverScene ---
             this.scene.launch('GameOverScene', { fromScene: this.scene.key });
             return;
         }
-        
-        // ... (код оновлення HUD залишається без змін) ...
         const healthPercentage = this.player.stats.hp / this.player.stats.maxHp;
         this.healthBar.clear();
         this.healthBar.fillStyle(0x00ff00, 1);
@@ -175,12 +170,24 @@ export class Level2Scene extends Phaser.Scene {
 
     handleLevelExit(player, exit) {
         if (!this.player.isDead) {
-            console.log("Level 2 Complete! (Going back to Main Menu for now)");
-            this.scene.start('MainMenuScene', { newGame: true });
+            const remainingEnemies = this.enemies.getLength(); // Кількість АКТИВНИХ ворогів
+            
+            if (remainingEnemies === 0) {
+                console.log("Level 2 Complete! Starting Level 3...");
+                this.scene.start('Level3Scene', { newGame: true });
+            } else {
+                console.log(`Cannot exit Level 2, ${remainingEnemies} enemies are still alive!`);
+                if (!this.exitMessage) {
+                    this.exitMessage = this.add.text(this.cameras.main.width / 2, this.cameras.main.height - 50, `Defeat all ${remainingEnemies} enemies to exit!`, { fontSize: '24px', fill: '#ff0000' }).setOrigin(0.5).setScrollFactor(0);
+                    this.time.delayedCall(2000, () => {
+                        this.exitMessage.destroy();
+                        this.exitMessage = null;
+                    });
+                }
+            }
         }
     }
     
-    // ... (всі інші методи handle... залишаються без змін) ...
     handlePlayerCheckpointOverlap(player, checkpoint) {
         checkpoint.activate();
     }
@@ -198,7 +205,7 @@ export class Level2Scene extends Phaser.Scene {
         }
     }
     handlePlayerAttackEnemyOverlap(projectile, enemy) {
-        if (projectile.body.enable && !enemy.isDead && enemy.state !== 'HURT') {
+        if (projectile.body.enable && enemy.active && enemy.state !== 'HURT') {
             let damage = 0;
             if (projectile === this.player.spearHitbox) {
                 damage = this.player.spearDamage;
@@ -216,10 +223,11 @@ export class Level2Scene extends Phaser.Scene {
         player.collectItem(honeyShard);
     }
     handlePlayerProjectileOverlap(player, projectile) {
-        if (!player.isDead && player.invulnerableTimer <= 0) {
+        // Перевіряємо, чи снаряд активний і чи гравець не мертвий та не неуразливий
+        if (projectile.active && !player.isDead && player.invulnerableTimer <= 0) {
             player.takeDamage(projectile.damage);
-            projectile.destroy(); 
-            console.log("Player hit by enemy projectile!");
+            projectile.destroy(); // Знищуємо снаряд після влучання
+            console.log("Player hit by enemy projectile! Projectile destroyed.");
         }
     }
 }
