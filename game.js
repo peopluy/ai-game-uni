@@ -20,7 +20,8 @@ window.GDD_CONFIG = GDD_CONFIG;
 import { MainMenuScene } from './js/MainMenuScene.js';
 import { Level1Scene } from './js/Level1Scene.js';
 import { Level2Scene } from './js/Level2Scene.js';
-import { Level3Scene } from './js/Level3Scene.js'; // <--- ДОДАЙТЕ ЦЕЙ РЯДОК
+import { Level3Scene } from './js/Level3Scene.js';
+import { Level4Scene } from './js/Level4Scene.js'; // <--- ВИПРАВЛЕНО ШЛЯХ
 import { PauseScene } from './js/PauseScene.js';
 import { GameOverScene } from './js/GameOverScene.js';
 
@@ -37,7 +38,7 @@ const config = {
         }
     },
     // --- 2. ДОДАЄМО Level3Scene ДО СПИСКУ СЦЕН ---
-    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, PauseScene, GameOverScene] 
+    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, PauseScene, GameOverScene] 
 };
 
 const game = new Phaser.Game(config);

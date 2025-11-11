@@ -202,7 +202,7 @@ export class Level3Scene extends Phaser.Scene {
             if (remainingEnemies === 0) {
                 console.log("Level 3 Complete! (Going back to Main Menu for now)");
                 // HP не передається в MainMenu, бо це кінець гри або повний перезапуск
-                this.scene.start('MainMenuScene', { newGame: true }); 
+                this.scene.start('Level4Scene', { newGame: true, playerHp: this.player.stats.hp });
             } else {
                 console.log(`Cannot exit Level 3, ${remainingEnemies} enemies are still alive!`);
                 if (!this.exitMessage) {
