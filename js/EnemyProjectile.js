@@ -2,15 +2,17 @@
 
 export class EnemyProjectile extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y) {
-        // Конструктор тепер приймає лише базові параметри
         super(scene, x, y, 'enemy_projectile_placeholder');
         
         this.scene = scene;
         this.name = 'ENEMY_PROJECTILE';
-        this.damage = 0;  // Урон буде встановлено при пострілі
-        this.speed = 300; // Швидкість снаряда
+        this.damage = 0; 
         
-        // Додаємо до сцени та фізики
+        // --- ДОДАНО: Об'єкт stats для уніфікації зі швидкістю інших ворогів ---
+        this.stats = {
+            moveSpeed: 300, // Швидкість снаряда, раніше була this.speed
+        };
+
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
@@ -19,24 +21,33 @@ export class EnemyProjectile extends Phaser.Physics.Arcade.Sprite {
         this.body.setCollideWorldBounds(true);
         this.body.onWorldBounds = true; // Для знищення за межами екрану
 
-        // Обробник виходу за межі світу
         this.scene.physics.world.on('worldbounds', (body) => {
             if (body.gameObject === this) {
-                this.destroy();
+                // Використовуємо disableBody для повернення в пул, а не destroy
+                this.disableBody(true, true); 
             }
         });
     }
 
     /**
      * Запускає снаряд у бік цілі та встановлює його урон.
+     * Активує снаряд та задає початкову швидкість.
      * @param {number} targetX - X-координата цілі
      * @param {number} targetY - Y-координата цілі
      * @param {number} damage - Кількість урону
      */
     fire(targetX, targetY, damage) {
         this.damage = damage; // Встановлюємо урон
+
+        this.enableBody(true, this.x, this.y, true, true); // Активуємо снаряд
+
         const angle = Phaser.Math.Angle.Between(this.x, this.y, targetX, targetY);
-        // Встановлюємо швидкість ПІСЛЯ того, як об'єкт додано до фізики/групи
-        this.scene.physics.velocityFromRotation(angle, this.speed, this.body.velocity);
+        // --- ВИПРАВЛЕНО: Використовуємо this.stats.moveSpeed ---
+        this.scene.physics.velocityFromRotation(angle, this.stats.moveSpeed, this.body.velocity);
+    }
+
+    // Метод update може бути порожнім, якщо вся логіка руху в fire
+    update(time, delta) {
+        // Якщо потрібно відстежувати щось під час польоту, додайте сюди
     }
 }

@@ -22,6 +22,7 @@ import { Level1Scene } from './js/Level1Scene.js';
 import { Level2Scene } from './js/Level2Scene.js';
 import { Level3Scene } from './js/Level3Scene.js';
 import { Level4Scene } from './js/Level4Scene.js'; // <--- ВИПРАВЛЕНО ШЛЯХ
+import { BossLevelScene } from './js/BossLevelScene.js';
 import { PauseScene } from './js/PauseScene.js';
 import { GameOverScene } from './js/GameOverScene.js';
 
@@ -38,7 +39,7 @@ const config = {
         }
     },
     // --- 2. ДОДАЄМО Level3Scene ДО СПИСКУ СЦЕН ---
-    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, PauseScene, GameOverScene] 
+    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, BossLevelScene, PauseScene, GameOverScene] 
 };
 
 const game = new Phaser.Game(config);

@@ -207,7 +207,7 @@ export class Level4Scene extends Phaser.Scene {
             if (remainingEnemies === 0) {
                 console.log("Level 4 Complete! Heading back to Main Menu for now.");
                 // Можна додати перехід на наступний рівень, якщо такий є, або на екран "Перемога"
-                this.scene.start('MainMenuScene', { newGame: true }); 
+                this.scene.start('BossLevelScene', { newGame: true, playerHp: this.player.stats.hp }); 
             } else {
                 console.log(`Cannot exit Level 4, ${remainingEnemies} enemies are still alive!`);
                 if (!this.exitMessage) {
