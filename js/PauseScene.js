@@ -6,36 +6,67 @@ export class PauseScene extends Phaser.Scene {
     }
 
     create() {
-        // Створюємо напівпрозорий фон, щоб показати, що гра на паузі
-        this.add.rectangle(400, 300, 800, 600, 0x000000, 0.7);
-        this.add.text(400, 200, 'PAUSED', { fontSize: '48px', fill: '#ffffff' }).setOrigin(0.5);
+        const cameraWidth = this.cameras.main.width;
+        const cameraHeight = this.cameras.main.height;
 
-        // Кнопка "Resume"
-        // GDD Таблиця 6.1: PAUSE -> (Input.Resume) -> GAMEPLAY
-        const resumeButton = this.add.text(400, 300, 'Resume', { fontSize: '32px', fill: '#0f0' })
+        this.add.rectangle(cameraWidth / 2, cameraHeight / 2, cameraWidth, cameraHeight, 0x000000, 0.7)
+            .setScrollFactor(0);
+
+        const textStyle = { 
+            fontSize: '48px', 
+            fill: '#ffffff', 
+            fontFamily: 'Arial',
+            align: 'center'
+        };
+
+        this.add.text(cameraWidth / 2, cameraHeight / 2 - 150, 'PAUSED', textStyle)
             .setOrigin(0.5)
-            .setInteractive({ useHandCursor: true });
-        
+            .setScrollFactor(0);
+
+        // Кнопка Resume
+        const resumeButton = this.add.text(cameraWidth / 2, cameraHeight / 2 - 50, 'Resume', { ...textStyle, fontSize: '36px', fill: '#00ff00' })
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .setScrollFactor(0);
         resumeButton.on('pointerdown', () => this.resumeGame());
 
-        // Кнопка "Quit to Menu"
-        // GDD Таблиця 6.1: PAUSE -> (Input.QuitToMenu) -> MAIN_MENU
-        const quitButton = this.add.text(400, 400, 'Quit to Menu', { fontSize: '32px', fill: '#f00' })
+        // Кнопка Restart Level (Очищує чекпойнт)
+        const restartButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 20, 'Restart Level', { ...textStyle, fontSize: '36px', fill: '#ffff00' })
             .setOrigin(0.5)
-            .setInteractive({ useHandCursor: true });
-            
-        quitButton.on('pointerdown', () => {
-            this.scene.stop('MainScene'); // Повністю зупиняємо ігрову сцену
-            this.scene.start('MainMenuScene'); // Повертаємося в головне меню
+            .setInteractive({ useHandCursor: true })
+            .setScrollFactor(0);
+        restartButton.on('pointerdown', () => {
+            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
+            localStorage.removeItem('lastCheckpointX');
+            localStorage.removeItem('lastCheckpointY');
+            // ------------------------------------
+            this.scene.stop('Level1Scene');
+            this.scene.stop();
+            this.scene.start('Level1Scene');
         });
 
-        // Додаємо слухача клавіші 'ESC' для виходу з паузи
-        // GDD Таблиця 6.1: PAUSE -> (Input.Resume) -> GAMEPLAY
-        this.input.keyboard.on('keydown-ESC', this.resumeGame, this);
+        // Кнопка Quit to Menu (Очищує чекпойнт)
+        const quitButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 90, 'Quit to Menu', { ...textStyle, fontSize: '36px', fill: '#ff0000' })
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .setScrollFactor(0);
+        quitButton.on('pointerdown', () => {
+            // --- ВИПРАВЛЕННЯ: ОЧИЩУЄМО ЧЕКПОЙНТ ---
+            localStorage.removeItem('lastCheckpointX');
+            localStorage.removeItem('lastCheckpointY');
+            // ------------------------------------
+            this.scene.stop('Level1Scene'); 
+            this.scene.stop();
+            this.scene.start('MainMenuScene'); 
+        });
+
+        this.add.text(cameraWidth / 2, cameraHeight - 50, 'Натисніть ESC для паузи/продовження', { fontSize: '18px', fill: '#cccccc' })
+            .setOrigin(0.5)
+            .setScrollFactor(0);
     }
     
     resumeGame() {
-        this.scene.stop(); // Зупиняємо цю сцену (PauseScene)
-        this.scene.resume('MainScene'); // Відновлюємо MainScene
+        this.scene.stop(); 
+        this.scene.resume('Level1Scene'); 
     }
 }

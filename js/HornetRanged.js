@@ -18,7 +18,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
             hp: 20, 
             maxHp: 20,
             moveSpeed: 80,
-            damage: 10,
+            damage: 10, // Це урон, який буде передано снаряду
             sightRange: 15 * 32,
             attackRange: 10 * 32,
             hurtDuration: 600,
@@ -180,15 +180,14 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     // --- ОНОВЛЕНО: Метод вистрілу снаряда ---
     shootProjectile() {
         if (this.player && !this.player.isDead) {
-            // 1. Створюємо снаряд (його конструктор додає його до сцени та фізики)
-            const projectile = new EnemyProjectile(this.scene, this.x, this.y, this.player.x, this.player.y, this.stats.damage);
+            // 1. Створюємо снаряд (передаємо ТІЛЬКИ текстуру)
+            const projectile = new EnemyProjectile(this.scene, this.x, this.y, 'enemy_projectile_placeholder');
             
-            // 2. Додаємо його до групи (це застосовує 'allowGravity: false', але скидає швидкість)
+            // 2. Додаємо його до групи
             this.scene.enemyProjectiles.add(projectile);
             
-            // 3. (ВИРІШЕННЯ) Повторно встановлюємо швидкість ПІСЛЯ додавання до групи
-            const angle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y);
-            this.scene.physics.velocityFromRotation(angle, projectile.speed, projectile.body.velocity);
+            // 3. Викликаємо метод 'fire', щоб задати напрямок та УРОН
+            projectile.fire(this.player.x, this.player.y, this.stats.damage);
             
             console.log("Ranged Hornet shot a projectile!");
         }

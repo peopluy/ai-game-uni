@@ -19,7 +19,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             hp: 100, 
             maxHp: 100,
             invulnerableDuration: 500, // GDD Таблиця 2.2: 0.5с невразимості
-            aoeCooldown: 10000
+            aoeCooldown: 5000
         };
         this.isDead = false;
         this.invulnerableTimer = 0;

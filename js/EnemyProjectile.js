@@ -1,32 +1,37 @@
 // js/EnemyProjectile.js
 
 export class EnemyProjectile extends Phaser.Physics.Arcade.Sprite {
-    constructor(scene, x, y, targetX, targetY, damage) {
-        super(scene, x, y, 'enemy_projectile_placeholder');
-        this.scene = scene;
-
+    constructor(scene, x, y, texture) {
+        // Конструктор тепер приймає лише текстуру
+        super(scene, x, y, texture);
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
-        // --- ВИПРАВЛЕНО: Додано setAllowGravity(false) ---
-        this.body.setAllowGravity(false); // Снаряди не падають під дією гравітації
-        // ------------------------------------------------
-
+        this.body.setAllowGravity(false);
         this.body.setCollideWorldBounds(true);
-        this.body.onWorldBounds = true;
-        this.setOrigin(0.5);
+        this.body.onWorldBounds = true; // Спрацьовує при виході за межі
         this.name = 'ENEMY_PROJECTILE';
-        this.damage = damage;
 
-        this.speed = 200;
+        this.speed = 300; // Швидкість снаряда (можете змінити)
+        this.damage = 0;  // Урон буде встановлено при пострілі
 
-        const angle = Phaser.Math.Angle.Between(x, y, targetX, targetY);
-        this.scene.physics.velocityFromRotation(angle, this.speed, this.body.velocity);
-
-        this.body.world.on('worldbounds', (body) => {
+        // Обробник виходу за межі світу
+        this.scene.physics.world.on('worldbounds', (body) => {
             if (body.gameObject === this) {
                 this.destroy();
             }
         });
+    }
+
+    /**
+     * Запускає снаряд у бік цілі та встановлює його урон.
+     * @param {number} targetX - X-координата цілі
+     * @param {number} targetY - Y-координата цілі
+     * @param {number} damage - Кількість урону
+     */
+    fire(targetX, targetY, damage) {
+        this.damage = damage; // Встановлюємо урон
+        const angle = Phaser.Math.Angle.Between(this.x, this.y, targetX, targetY);
+        this.scene.physics.velocityFromRotation(angle, this.speed, this.body.velocity);
     }
 }

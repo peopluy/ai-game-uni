@@ -6,10 +6,12 @@ export class MainMenuScene extends Phaser.Scene {
     }
 
     create() {
-        // Забезпечуємо, що жодна інша сцена GAMEPLAY не активна
-        // Це важливо, щоб MainScene не перехоплювала ввід
-        if (this.scene.isActive('MainScene')) {
-            this.scene.stop('MainScene');
+        const cameraWidth = this.cameras.main.width;
+        const cameraHeight = this.cameras.main.height;
+
+        // Зупиняємо всі інші сцени
+        if (this.scene.isActive('Level1Scene')) {
+            this.scene.stop('Level1Scene');
         }
         if (this.scene.isActive('PauseScene')) {
             this.scene.stop('PauseScene');
@@ -18,25 +20,53 @@ export class MainMenuScene extends Phaser.Scene {
             this.scene.stop('GameOverScene');
         }
 
-        this.add.text(400, 250, 'Queen\'s Sting', { fontSize: '48px', fill: '#ffffff' }).setOrigin(0.5);
-        
-        const startButton = this.add.text(400, 350, 'Start Game', { fontSize: '32px', fill: '#0f0' })
-            .setOrigin(0.5)
-            .setInteractive({ useHandCursor: true }); // Додаємо курсор, щоб візуально підтвердити інтерактивність
-        
-        // Обробник натискання кнопки
-        startButton.on('pointerdown', () => {
-            console.log("Start Game button clicked!"); // Логуємо для дебагу
-            this.scene.start('MainScene'); // Запускаємо нашу головну ігрову сцену
-        });
-        
-        // Додамо невелику візуальну підказку при наведенні
-        startButton.on('pointerover', () => {
-            startButton.setStyle({ fill: '#ff0' }); // Змінюємо колір при наведенні
-        });
+        this.add.rectangle(cameraWidth / 2, cameraHeight / 2, cameraWidth, cameraHeight, 0x000000, 1)
+            .setScrollFactor(0);
 
-        startButton.on('pointerout', () => {
-            startButton.setStyle({ fill: '#0f0' }); // Повертаємо початковий колір
+        const titleStyle = { 
+            fontSize: '96px', 
+            fill: '#ffd700', 
+            fontFamily: 'Arial Black',
+            align: 'center'
+        };
+        const buttonStyle = { 
+            fontSize: '48px', 
+            fill: '#ffffff', 
+            fontFamily: 'Arial',
+            align: 'center'
+        };
+
+        this.add.text(cameraWidth / 2, cameraHeight / 2 - 200, 'Queen\'s Sting', titleStyle)
+            .setOrigin(0.5)
+            .setScrollFactor(0);
+
+        const startGameButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 50, 'Start Game', buttonStyle)
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .setScrollFactor(0);
+
+        startGameButton.on('pointerdown', () => {
+            // --- ВИПРАВЛЕННЯ: ЗАВЖДИ ОЧИЩУЄМО ЧЕКПОЙНТ ПРИ СТАРТІ З МЕНЮ ---
+            localStorage.removeItem('lastCheckpointX');
+            localStorage.removeItem('lastCheckpointY');
+            // -----------------------------------------------------------
+            this.scene.start('Level1Scene');
         });
+        startGameButton.on('pointerover', () => startGameButton.setStyle({ fill: '#ffff00' }));
+        startGameButton.on('pointerout', () => startGameButton.setStyle({ fill: '#ffffff' }));
+
+        const optionsButton = this.add.text(cameraWidth / 2, cameraHeight / 2 + 150, 'Options', buttonStyle)
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true })
+            .setScrollFactor(0);
+        optionsButton.on('pointerdown', () => {
+            console.log("Options button clicked (not implemented yet)");
+        });
+        optionsButton.on('pointerover', () => optionsButton.setStyle({ fill: '#ffff00' }));
+        optionsButton.on('pointerout', () => optionsButton.setStyle({ fill: '#ffffff' }));
+
+        this.add.text(cameraWidth / 2, cameraHeight - 50, 'v0.1.0', { fontSize: '18px', fill: '#cccccc' })
+            .setOrigin(0.5)
+            .setScrollFactor(0);
     }
 }
