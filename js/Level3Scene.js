@@ -14,21 +14,34 @@ export class Level3Scene extends Phaser.Scene {
         this.gameOver = false;
         this.lastCheckpointX = null;
         this.lastCheckpointY = null;
+        this.startingHp = null; // <--- ДОДАНО
     }
 
     init(data) {
         console.log('Level3Scene init data:', data);
         const isNewGame = data && data.newGame === true;
+        
+        // --- ОНОВЛЕНО: Логіка HP ---
+        if (isNewGame && data.playerHp !== undefined) {
+            this.startingHp = data.playerHp; // HP з попереднього рівня (Level2Scene)
+            console.log(`Setting starting HP to: ${this.startingHp}`);
+        } else {
+            this.startingHp = null; // Почне з 100 (retry)
+        }
+        // -------------------------
+
         if (isNewGame) {
             console.log('New game/level detected: clearing old checkpoints.');
             localStorage.removeItem('lastCheckpointX');
             localStorage.removeItem('lastCheckpointY');
             this.lastCheckpointX = null;
             this.lastCheckpointY = null;
+            // startingHp зберігається, бо ми перейшли з Lvl 2
         } else {
-            console.log('Detected retry: attempting to load checkpoint.');
+            console.log('Detected resume/retry: attempting to load checkpoint.');
             this.lastCheckpointX = parseFloat(localStorage.getItem('lastCheckpointX')) || null;
             this.lastCheckpointY = parseFloat(localStorage.getItem('lastCheckpointY')) || null;
+            this.startingHp = null; // Retry (зі смертю) завжди починається зі 100 HP, ігноруючи попереднє
         }
     }
 
@@ -39,7 +52,7 @@ export class Level3Scene extends Phaser.Scene {
     create() {
         console.log("Level 3 Create method started!");
         this.gameOver = false;
-        this.exitMessage = null; // Для повідомлення "переможіть ворогів"
+        this.exitMessage = null; 
         this.physics.world.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height); 
         this.physics.world.gravity.y = window.GDD_CONFIG.WORLD_GRAVITY;
         this.input.mouse.disableContextMenu();
@@ -54,9 +67,11 @@ export class Level3Scene extends Phaser.Scene {
 
         let playerStartX = this.lastCheckpointX !== null ? this.lastCheckpointX : 150;
         let playerStartY = this.lastCheckpointY !== null ? this.lastCheckpointY - 50 : 800; 
-        this.player = new Player(this, playerStartX, playerStartY); 
+        
+        // --- ОНОВЛЕНО: Передаємо startingHp ---
+        this.player = new Player(this, playerStartX, playerStartY, this.startingHp); 
         this.physics.add.collider(this.player, this.worldSolid);
-
+        
         // --- ДИЗАЙН РІВНЯ 3 ---
         this.worldSolid.create(200, 950, 'wall_placeholder').setScale(10, 1).refreshBody(); 
         this.worldSolid.create(10, 850, 'wall_placeholder').setScale(1, 10).refreshBody(); 
@@ -179,13 +194,15 @@ export class Level3Scene extends Phaser.Scene {
         }
     }
 
+    // --- ОНОВЛЕНО: handleLevelExit ---
     handleLevelExit(player, exit) {
         if (!this.player.isDead) {
             const remainingEnemies = this.enemies.getLength(); // Кількість АКТИВНИХ ворогів
 
             if (remainingEnemies === 0) {
                 console.log("Level 3 Complete! (Going back to Main Menu for now)");
-                this.scene.start('MainMenuScene', { newGame: true }); // Веде до головного меню
+                // HP не передається в MainMenu, бо це кінець гри або повний перезапуск
+                this.scene.start('MainMenuScene', { newGame: true }); 
             } else {
                 console.log(`Cannot exit Level 3, ${remainingEnemies} enemies are still alive!`);
                 if (!this.exitMessage) {
@@ -198,6 +215,7 @@ export class Level3Scene extends Phaser.Scene {
             }
         }
     }
+    // --------------------------------
     
     handlePlayerCheckpointOverlap(player, checkpoint) {
         checkpoint.activate();

@@ -14,28 +14,39 @@ export class Level1Scene extends Phaser.Scene {
         this.gameOver = false;
         this.lastCheckpointX = null;
         this.lastCheckpointY = null;
+        this.startingHp = null; // <--- ДОДАНО
     }
 
     init(data) {
         console.log('Level1Scene init data:', data);
         const isNewGame = data && data.newGame === true;
+
+        // --- ОНОВЛЕНО: Логіка HP ---
+        if (isNewGame && data.playerHp !== undefined) {
+            this.startingHp = data.playerHp; // HP з попереднього рівня (якщо передано)
+            console.log(`Setting starting HP to: ${this.startingHp}`);
+        } else {
+            this.startingHp = null; // Почне з 100 (нова гра або retry)
+        }
+        // -------------------------
+        
         if (isNewGame) {
             console.log('Detected new game: clearing checkpoints.');
             localStorage.removeItem('lastCheckpointX');
             localStorage.removeItem('lastCheckpointY');
             this.lastCheckpointX = null;
             this.lastCheckpointY = null;
+            // startingHp зберігається, якщо передано з MainMenu (хоча в поточному MainMenuScene не передається)
         } else {
             console.log('Detected resume/retry: attempting to load checkpoint.');
             this.lastCheckpointX = parseFloat(localStorage.getItem('lastCheckpointX')) || null;
             this.lastCheckpointY = parseFloat(localStorage.getItem('lastCheckpointY')) || null;
+            this.startingHp = null; // Retry (зі смертю) завжди починається зі 100 HP, ігноруючи попереднє
         }
     }
 
     preload() {
         // --- Завантаження ассетів (пріоритетно, щоб уникнути подвійного завантаження) ---
-        // Якщо ви вже завантажуєте ці плейсхолдери в MainMenuScene, то їх можна прибрати звідси.
-        // Залишаю тут, щоб сцена була самодостатньою.
         let graphics = this.make.graphics();
         graphics.fillStyle(0x00ff00); 
         graphics.fillRect(0, 0, 64, 64);
@@ -86,7 +97,7 @@ export class Level1Scene extends Phaser.Scene {
 
     create() {
         this.gameOver = false;
-        this.exitMessage = null; // Для повідомлення "переможіть ворогів"
+        this.exitMessage = null; 
         this.physics.world.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height); 
         this.physics.world.gravity.y = window.GDD_CONFIG.WORLD_GRAVITY;
         this.input.mouse.disableContextMenu();
@@ -101,7 +112,9 @@ export class Level1Scene extends Phaser.Scene {
 
         let playerStartX = this.lastCheckpointX !== null ? this.lastCheckpointX : 150;
         let playerStartY = this.lastCheckpointY !== null ? this.lastCheckpointY - 50 : 800; 
-        this.player = new Player(this, playerStartX, playerStartY); 
+        
+        // --- ОНОВЛЕНО: Передаємо startingHp ---
+        this.player = new Player(this, playerStartX, playerStartY, this.startingHp); 
         this.physics.add.collider(this.player, this.worldSolid);
 
         // [Зона 1: Безпека]
@@ -232,13 +245,15 @@ export class Level1Scene extends Phaser.Scene {
         }
     }
 
+    // --- ОНОВЛЕНО: handleLevelExit ---
     handleLevelExit(player, exit) {
         if (!this.player.isDead) {
-            const remainingEnemies = this.enemies.getLength(); // Кількість АКТИВНИХ ворогів
+            const remainingEnemies = this.enemies.getLength(); 
             
             if (remainingEnemies === 0) {
                 console.log("Level 1 Complete! Starting Level 2...");
-                this.scene.start('Level2Scene', { newGame: true });
+                // Передаємо поточне HP гравця
+                this.scene.start('Level2Scene', { newGame: true, playerHp: this.player.stats.hp });
             } else {
                 console.log(`Cannot exit Level 1, ${remainingEnemies} enemies are still alive!`);
                 if (!this.exitMessage) {
@@ -251,6 +266,7 @@ export class Level1Scene extends Phaser.Scene {
             }
         }
     }
+    // ------------------------------------
     
     handlePlayerCheckpointOverlap(player, checkpoint) {
         checkpoint.activate();
