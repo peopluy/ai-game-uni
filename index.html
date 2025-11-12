@@ -1,17 +1,28 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Queen's Sting - Етап 3</title>
+    <title>Queen's Sting</title>
     <style>
-        body { background-color: #333; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-        canvas { background-color: #000; border: 1px solid #fff; }
+        /* Прибираємо всі відступи та робимо фон чорним */
+        html, body {
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            background-color: #000; /* Чорний фон за межами гри */
+            overflow: hidden; /* Ховаємо скролбари браузера */
+        }
+        /* Використовуємо flex, щоб ідеально центрувати канвас */
+        body { 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+        }
+        /* Канвас, який створить Phaser, буде автоматично центровано */
     </style>
 </head>
 <body>
-    <canvas id="gameCanvas"></canvas> <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
-
+    <script src="https://cdn.jsdelivr.net/npm/phaser@3.55.2/dist/phaser.min.js"></script>
     <script type="module">
-        // Головний файл game.js імпортує все інше
         import './game.js';
     </script>
 </body>

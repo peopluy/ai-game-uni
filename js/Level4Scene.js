@@ -43,7 +43,9 @@ export class Level4Scene extends Phaser.Scene {
     }
 
     preload() {
-        // Активи вже завантажені в Level1Scene/MainMenuScene
+        // --- ДОДАНО: Завантаження фону для Level 4 ---
+        this.load.image('background_lvl4', 'assets/lvl4.png');
+        // ---------------------------------------------
     }
 
     create() {
@@ -54,6 +56,13 @@ export class Level4Scene extends Phaser.Scene {
         this.physics.world.gravity.y = window.GDD_CONFIG.WORLD_GRAVITY;
         this.input.mouse.disableContextMenu();
         this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+
+        // --- ДОДАНО: Встановлення фону для Level 4 ---
+        this.add.image(0, 0, 'background_lvl4')
+            .setOrigin(0, 0)
+            .setScrollFactor(1)
+            .setDisplaySize(window.GDD_CONFIG.width, window.GDD_CONFIG.height);
+        // -------------------------------------------
 
         this.worldSolid = this.physics.add.staticGroup();
         this.enemies = this.physics.add.group({
@@ -205,8 +214,7 @@ export class Level4Scene extends Phaser.Scene {
             const remainingEnemies = this.enemies.getLength(); 
 
             if (remainingEnemies === 0) {
-                console.log("Level 4 Complete! Heading back to Main Menu for now.");
-                // Можна додати перехід на наступний рівень, якщо такий є, або на екран "Перемога"
+                console.log("Level 4 Complete! Heading to Boss Level Scene.");
                 this.scene.start('BossLevelScene', { newGame: true, playerHp: this.player.stats.hp }); 
             } else {
                 console.log(`Cannot exit Level 4, ${remainingEnemies} enemies are still alive!`);

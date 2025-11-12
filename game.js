@@ -16,15 +16,15 @@ GDD_CONFIG.height = 1080;
 
 window.GDD_CONFIG = GDD_CONFIG;
 
-// --- 1. ІМПОРТУЄМО Level3Scene ---
 import { MainMenuScene } from './js/MainMenuScene.js';
 import { Level1Scene } from './js/Level1Scene.js';
 import { Level2Scene } from './js/Level2Scene.js';
 import { Level3Scene } from './js/Level3Scene.js';
-import { Level4Scene } from './js/Level4Scene.js'; // <--- ВИПРАВЛЕНО ШЛЯХ
+import { Level4Scene } from './js/Level4Scene.js';
 import { BossLevelScene } from './js/BossLevelScene.js';
 import { PauseScene } from './js/PauseScene.js';
 import { GameOverScene } from './js/GameOverScene.js';
+import { WinScene } from './js/WinScene.js'; // <--- ДОДАНО
 
 const config = {
     type: Phaser.AUTO,
@@ -38,8 +38,8 @@ const config = {
             debug: true
         }
     },
-    // --- 2. ДОДАЄМО Level3Scene ДО СПИСКУ СЦЕН ---
-    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, BossLevelScene, PauseScene, GameOverScene] 
+    // --- ДОДАНО WinScene В КІНЕЦЬ СПИСКУ ---
+    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, BossLevelScene, PauseScene, GameOverScene, WinScene] 
 };
 
 const game = new Phaser.Game(config);

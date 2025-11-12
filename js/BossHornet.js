@@ -31,9 +31,8 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             hurtDuration: 500, 
         };
 
-        // --- ФАЗА 2 ---
         this.isPhase2 = false;
-        this.phase2TriggerHp = this.stats.maxHp * 0.5; // 50% HP
+        this.phase2TriggerHp = this.stats.maxHp * 0.5;
         this.phase2MoveSpeed = 180; 
         this.phase2RangedCooldown = 1500; 
         this.phase2BurstCount = 5; 
@@ -41,16 +40,14 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         this.phase2MeleeDamage = 40; 
         this.phase2RangedDamage = 20;
 
-        // --- ФАЗА 3 (ЖЕРТОВНА) ---
         this.isPhase3 = false;
-        this.phase3TriggerHp = this.stats.maxHp * 0.25; // 25% HP
+        this.phase3TriggerHp = this.stats.maxHp * 0.25; 
         this.phase3MoveSpeed = 80; 
         this.phase3RangedCooldown = 2500; 
-        this.phase3SpecialAttackCooldown = 5000; 
+        this.phase3SpecialAttackCooldown = 3000; // Зменшено до 3с для частої вразливості
         this.phase3SpecialAttackTimer = 0;
         this.isVulnerableToSpear = false; 
-        this.vulnerabilityWindowDuration = 2000; // 2 секунди для удару
-        // -----------------------------
+        this.vulnerabilityWindowDuration = 2000; 
 
         this.meleeCooldownTimer = 0;
         this.rangedCooldownTimer = 0;
@@ -58,8 +55,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         this.attackDelay = 500; 
         this.isDead = (this.stats.hp <= 0);
 
-        // Хітбокс ближньої атаки
-        this.meleeAttackHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox'); 
+        this.meleeAttackHitbox = this.scene.physics.add.sprite(0, 0, 'hornet_placeholder');
         this.meleeAttackHitbox.body.setAllowGravity(false).setEnable(false);
         this.meleeAttackHitbox.setVisible(false);
         this.meleeAttackHitbox.name = 'BOSS_MELEE_ATTACK'; 
@@ -183,7 +179,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
                 console.log("Boss entered SPECIAL_ATTACK state. Vulnerable to Final Sting!");
                 this.phase3SpecialAttackTimer = this.phase3SpecialAttackCooldown; 
                 this.isVulnerableToSpear = true; 
-                this.setTint(0x00ff00); // Яскраво-зелений для вразливості
+                this.setTint(0x00ff00); // Зелений/Блакитний
                 this.setVelocity(0); 
 
                 this.scene.time.delayedCall(this.vulnerabilityWindowDuration, () => {
@@ -234,7 +230,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
     }
 
     performRangedAttack() {
-        if (this.isDead || !this.active || (this.player && this.player.isDead) || (this.isPhase3 && this.bossState === 'SPECIAL_ATTACK')) return;
+        if (this.isDead || !this.active || !this.player.active || (this.isPhase3 && this.bossState === 'SPECIAL_ATTACK')) return;
         
         const rangedDamage = this.isPhase3 ? this.phase3RangedDamage : (this.isPhase2 ? this.phase2RangedDamage : this.stats.damageRanged);
 
@@ -253,7 +249,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             };
             shootBurst();
 
-        } else { // Фаза 1
+        } else { 
             for (let i = -1; i <= 1; i++) {
                 const angleOffset = i * 15; 
                 this.shootSingleProjectile(rangedDamage, angleOffset);
@@ -262,17 +258,15 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
     }
 
     shootSingleProjectile(damage, angleOffset = 0) {
-        // Створюємо снаряд, використовуючи конструктор з вашого файлу
         const projectile = new EnemyProjectile(this.scene, this.x, this.y);
         if (projectile) {
             this.scene.enemyProjectiles.add(projectile);
             
             const targetAngle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y) + Phaser.Math.DEG_TO_RAD * angleOffset;
-            // Використовуємо координати замість об'єкта, щоб уникнути проблем
             const targetX = this.x + Math.cos(targetAngle) * 500; 
             const targetY = this.y + Math.sin(targetAngle) * 500; 
 
-            projectile.fire(targetX, targetY, damage); // Використовуємо 'fire'
+            projectile.fire(targetX, targetY, damage); 
         }
     }
 
@@ -283,7 +277,6 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             this.meleeAttackHitbox.body.setCircle(this.width / 2); 
             this.meleeAttackHitbox.body.setEnable(true);
             this.meleeAttackHitbox.setVisible(false); 
-            // Встановлюємо урон на хітбокс
             this.meleeAttackHitbox.damage = this.isPhase3 ? this.phase2MeleeDamage : (this.isPhase2 ? this.phase2MeleeDamage : this.stats.damageMelee);
         }
     }
@@ -299,15 +292,12 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         this.meleeAttackHitbox.setPosition(this.x + hitboxOffset, this.y);
     }
 
-    // --- ОНОВЛЕНО: takeDamage ---
     takeDamage(amount, fromSpear = false, isFinalSting = false) { 
         if (this.isDead || this.bossState === 'HURT') {
             return;
         }
 
-        // --- Логіка Фази 3 (ВИПРАВЛЕНО) ---
         if (this.isPhase3) {
-            // Якщо це Final Sting І бос вразливий -> Миттєва смерть
             if (isFinalSting && this.isVulnerableToSpear) {
                 this.stats.hp = 0; 
                 console.log("Boss received FINAL STING! Boss defeated!");
@@ -315,30 +305,19 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
                 this.scene.events.emit('bossDefeatedByFinalSting'); 
                 return; 
             } 
-            // Якщо це НЕ Final Sting (тобто Spear або AOE)
-            else if (!isFinalSting) {
-                // І бос НЕ вразливий
-                if (!this.isVulnerableToSpear) {
-                    console.log("Boss is in Phase 3 and invulnerable to this attack!");
-                    this.scene.tweens.add({ // Відгук "блок"
-                        targets: this, tint: 0xffa500, duration: 100, yoyo: true,
-                        onComplete: () => { 
-                            if (!this.isDead) this.setTint(0x00ffff); // Повертаємо відтінок фази
-                        }
-                    });
-                    return; // БЛОКУЄМО УРОН
-                }
-                // (Якщо це Spear/AOE, і бос вразливий, урон пройде нижче)
+            else if (fromSpear && this.isVulnerableToSpear) {
+                // Дозволяємо звичайний урон жалом, якщо бос вразливий
+            }
+            else {
+                console.log("Boss is in Phase 3 and invulnerable!");
+                return; 
             }
         }
-        // --------------------
 
-        // Застосовуємо урон (для Фаз 1, 2, або для вразливої Фази 3)
         this.stats.hp -= amount;
         console.log(`Boss took ${amount} damage, HP is now ${this.stats.hp}`);
         this.scene.events.emit('bossHpChanged', this.stats.hp, this.stats.maxHp); 
 
-        // Логіка переходу між фазами
         if (!this.isPhase2 && this.stats.hp <= this.phase2TriggerHp) {
             this.isPhase2 = true;
             console.log("Boss entered Phase 2!");
@@ -350,7 +329,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         } else if (!this.isPhase3 && this.stats.hp <= this.phase3TriggerHp) {
             this.isPhase3 = true;
             console.log("Boss entered Phase 3!");
-            this.setTint(0x00ffff); // Блакитний відтінок
+            this.setTint(0x00ffff); 
             this.scene.events.emit('bossPhase3Started');
             this.meleeCooldownTimer = 0;
             this.rangedCooldownTimer = 0;
@@ -358,13 +337,10 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             this.enterState('IDLE');
         }
 
-        // Перевірка смерті (якщо урон не був летальною жертовною атакою)
         if (this.stats.hp <= 0) {
             this.stats.hp = 0;
             this.enterState('DEAD');
         } else {
-            // У Фазі 3 бос не отримує стан 'HURT' від звичайних атак,
-            // щоб не переривати його вразливість
             if (!this.isPhase3) {
                  this.enterState('HURT');
             }

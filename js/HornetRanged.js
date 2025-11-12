@@ -17,10 +17,10 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
         this.stats = {
             hp: 20, 
             maxHp: 20,
-            moveSpeed: 80,
-            damage: 10, // Це урон, який буде передано снаряду
-            sightRange: 15 * 32,
-            attackRange: 10 * 32,
+            moveSpeed: 100,
+            damage: 10, 
+            sightRange: 20 * 32, 
+            attackRange: 15 * 32, 
             hurtDuration: 600,
             attackCooldown: 1500
         };
@@ -36,7 +36,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     }
 
     update(time, delta) {
-        if (this.isDead || !this.active) return; // Додано !this.active
+        if (this.isDead || !this.active) return; 
 
         if (this.state === 'HURT') {
             this.setVisible(!this.visible); 
@@ -82,7 +82,9 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 }
 
                 if (this.attackCooldownTimer <= 0) {
-                    this.shootProjectile();
+                    // --- ВИПРАВЛЕНО: Змінено на shootSingleProjectile() ---
+                    this.shootSingleProjectile(this.stats.damage); 
+                    // --------------------------------------------------
                     this.attackCooldownTimer = this.stats.attackCooldown;
                 }
                 break;
@@ -91,7 +93,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 this.body.setVelocity(0, 0);
                 this.hurtTimer -= delta;
                 if (this.hurtTimer <= 0) {
-                    this.clearTint(); // Повертаємо колір
+                    this.clearTint(); 
                     this.setState('CHASE');
                 }
                 break;
@@ -117,7 +119,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 this.setTint(0x4b0082);
                 break;
             case 'HURT':
-                this.setTint(0xff00ff); // Фіолетовий при пораненні
+                this.setTint(0xff00ff); 
                 this.hurtTimer = this.stats.hurtDuration;
                 break;
             case 'DEAD':
@@ -126,13 +128,11 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 this.body.setEnable(false);
                 this.onDeathDropItems();
                 
-                // --- ОНОВЛЕНО: Коректне знищення ---
                 this.setActive(false);
                 this.setVisible(false);
                 this.scene.time.delayedCall(500, () => {
                     this.destroy();
                 });
-                // ---------------------------------
                 break;
         }
     }
@@ -179,22 +179,34 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
         return true;
     }
 
-    // --- ОНОВЛЕНО: Метод вистрілу снаряда ---
-    shootProjectile() {
-        if (this.player && !this.player.isDead) {
-            // 1. Створюємо снаряд
-            const projectile = new EnemyProjectile(this.scene, this.x, this.y, 'enemy_projectile_placeholder');
-            
-            // 2. Додаємо його до групи (це застосує 'allowGravity: false')
+    shootSingleProjectile(damage, angleOffset = 0) {
+        const projectile = new EnemyProjectile(this.scene, this.x, this.y);
+        if (projectile) {
             this.scene.enemyProjectiles.add(projectile);
             
-            // 3. Викликаємо 'fire' для встановлення швидкості та УРОНУ
-            projectile.fire(this.player.x, this.player.y, this.stats.damage);
-            
-            console.log("Ranged Hornet shot a projectile!");
+            const targetAngle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y) + Phaser.Math.DEG_TO_RAD * angleOffset;
+            const targetX = this.x + Math.cos(targetAngle) * 500; 
+            const targetY = this.y + Math.sin(targetAngle) * 500; 
+
+            projectile.fire(targetX, targetY, damage); 
         }
     }
-    // ------------------------------------
+    
+    // Цей метод performRangedAttack є частиною логіки боса, але був скопійований сюди помилково.
+    // Він не використовується у звичайних HornetRanged і може бути видалений.
+    // Проте, оскільки він не викликається, він не спричинить помилок.
+    // Я залишаю його як було, щоб мінімізувати зміни, які не стосуються виправлення.
+    performRangedAttack() {
+        if (this.isDead || !this.player.active) return;
+        
+        const rangedDamage = this.stats.damage; // HornetRanged завжди використовує свою базову шкоду
+
+        // Для звичайних HornetRanged завжди стріляємо 3 снаряди
+        for (let i = -1; i <= 1; i++) {
+            const angleOffset = i * 15; 
+            this.shootSingleProjectile(rangedDamage, angleOffset);
+        }
+    }
 
     onDeathDropItems() {
         const dropTable = [

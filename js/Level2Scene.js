@@ -14,21 +14,19 @@ export class Level2Scene extends Phaser.Scene {
         this.gameOver = false;
         this.lastCheckpointX = null;
         this.lastCheckpointY = null;
-        this.startingHp = null; // <--- ДОДАНО
+        this.startingHp = null;
     }
 
     init(data) {
         console.log('Level2Scene init data:', data);
         const isNewGame = data && data.newGame === true;
         
-        // --- ОНОВЛЕНО: Логіка HP ---
         if (isNewGame && data.playerHp !== undefined) {
-            this.startingHp = data.playerHp; // HP з попереднього рівня (Level1Scene)
+            this.startingHp = data.playerHp; 
             console.log(`Setting starting HP to: ${this.startingHp}`);
         } else {
-            this.startingHp = null; // Почне з 100 (retry)
+            this.startingHp = null; 
         }
-        // -------------------------
 
         if (isNewGame) {
             console.log('New game/level detected: clearing old checkpoints.');
@@ -36,17 +34,20 @@ export class Level2Scene extends Phaser.Scene {
             localStorage.removeItem('lastCheckpointY');
             this.lastCheckpointX = null;
             this.lastCheckpointY = null;
-            // startingHp зберігається, бо ми перейшли з Lvl 1
         } else {
             console.log('Detected resume/retry: attempting to load checkpoint.');
             this.lastCheckpointX = parseFloat(localStorage.getItem('lastCheckpointX')) || null;
             this.lastCheckpointY = parseFloat(localStorage.getItem('lastCheckpointY')) || null;
-            this.startingHp = null; // Retry (зі смертю) завжди починається зі 100 HP, ігноруючи попереднє
+            this.startingHp = null; 
         }
     }
 
     preload() {
-        // --- ПОРОЖНЬО --- Активи вже завантажені в Level1Scene/MainMenuScene
+        // --- ДОДАНО: Завантаження фону для Level 2 ---
+        // Ми припускаємо, що Level1Scene вже завантажив усі плейсхолдери,
+        // але фон для Level 2 унікальний, тому ми завантажуємо його тут.
+        this.load.image('background_lvl2', 'assets/lvl2-3.png');
+        // ---------------------------------------------
     }
 
     create() {
@@ -58,6 +59,13 @@ export class Level2Scene extends Phaser.Scene {
         this.input.mouse.disableContextMenu();
         this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
 
+        // --- ДОДАНО: Встановлення фону для Level 2 ---
+        this.add.image(0, 0, 'background_lvl2')
+            .setOrigin(0, 0)
+            .setScrollFactor(1)
+            .setDisplaySize(window.GDD_CONFIG.width, window.GDD_CONFIG.height);
+        // -------------------------------------------
+
         this.worldSolid = this.physics.add.staticGroup();
         this.enemies = this.physics.add.group({
             allowGravity: false 
@@ -68,7 +76,6 @@ export class Level2Scene extends Phaser.Scene {
         let playerStartX = this.lastCheckpointX !== null ? this.lastCheckpointX : 150;
         let playerStartY = this.lastCheckpointY !== null ? this.lastCheckpointY - 50 : 800; 
 
-        // --- ОНОВЛЕНО: Передаємо startingHp ---
         this.player = new Player(this, playerStartX, playerStartY, this.startingHp); 
         this.physics.add.collider(this.player, this.worldSolid);
 
