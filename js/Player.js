@@ -2,11 +2,23 @@
 
 export class Player extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y, initialHp = null) {
-        super(scene, x, y, 'player_placeholder');
+        super(scene, x, y, 'player_sheet');
         this.scene = scene;
 
         scene.add.existing(this);
         scene.physics.add.existing(this);
+
+        // --- ОНОВЛЕНО: Корекція фізичного тіла гравця ---
+        const playerBodyWidth = 32;  // Ширина фізичного тіла (було 40)
+        const playerBodyHeight = 32; // Висота фізичного тіла (було 40)
+        
+        // Оскільки спрайт 64x64, а тіло 32x32, то зміщення (64-32)/2 = 16
+        const playerOffsetX = 16; 
+        const playerOffsetY = 16;
+        
+        this.body.setSize(playerBodyWidth, playerBodyHeight); // Встановлюємо розмір тіла
+        this.body.setOffset(playerOffsetX, playerOffsetY);   // Встановлюємо зміщення тіла
+        // -------------------------------------------------------------------------
 
         this.body.setMaxVelocity(window.GDD_CONFIG.MAX_MOVE_SPEED, window.GDD_CONFIG.MAX_FALL_SPEED);
         this.body.setDragX(window.GDD_CONFIG.HORIZONTAL_DECELERATION);
@@ -19,7 +31,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             hp: (initialHp !== null) ? initialHp : 100, 
             maxHp: 100,
             invulnerableDuration: 500, 
-            aoeCooldown: 3000 // (3 секунди, як ми встановили)
+            aoeCooldown: 3000
         };
 
         this.isDead = (this.stats.hp <= 0);
@@ -27,60 +39,55 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
         this.invulnerableTimer = 0; 
         
-        this.spearDamage = 40; // Звичайний урон
+        this.spearDamage = 10; 
         this.aoeDamage = 20;
 
         this.spearCooldown = 500; 
         this.nextSpearTime = 0; 
         this.aoeCooldownTimer = 0; 
 
-        // Керування рухом
         this.flightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
         this.moveLeftKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
         this.moveRightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
-        
-        // --- КЛАВІША ТІЛЬКИ ДЛЯ ЖЕРТОВНОЇ АТАКИ ---
         this.finalStingKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C); 
-        // ------------------------------------------
 
-        // --- Хітбокс для звичайної атаки (Spear) ---
+        // --- ОНОВЛЕНО: Корекція розмірів та зміщень для хітбоксів атак ---
         this.spearHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox');
+        this.spearHitbox.body.setSize(40, 20); // Коректуємо розмір хітбоксу списа
+        this.spearHitbox.body.setOffset(0, 0); 
         this.spearHitbox.body.setAllowGravity(false).setEnable(false);
         this.spearHitbox.setVisible(false);
-        this.spearHitbox.name = 'PLAYER_SPEAR_ATTACK'; // <--- ВАЖЛИВЕ ІМ'Я
+        this.spearHitbox.name = 'PLAYER_SPEAR_ATTACK'; 
         this.spearHitbox.parentPlayer = this;
 
-        // --- Хітбокс для AOE ---
         this.aoeHitbox = this.scene.physics.add.sprite(0, 0, 'aoe_hitbox');
+        this.aoeHitbox.body.setCircle(30); // Коректуємо радіус AOE хітбоксу
+        this.aoeHitbox.body.setOffset(this.aoeHitbox.width / 2 - 30, this.aoeHitbox.height / 2 - 30); // Центруємо коло всередині 64x64 спрайта
         this.aoeHitbox.body.setAllowGravity(false).setEnable(false);
-        this.aoeHitbox.body.setCircle(64);
         this.aoeHitbox.setVisible(false);
-        this.aoeHitbox.name = 'PLAYER_AOE_ATTACK'; // <--- ВАЖЛИВЕ ІМ'Я
+        this.aoeHitbox.name = 'PLAYER_AOE_ATTACK'; 
         this.aoeHitbox.parentPlayer = this;
 
-        // --- НОВИЙ ХІТБОКС ДЛЯ ЖЕРТОВНОЇ АТАКИ ---
         this.finalStingHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox'); 
+        this.finalStingHitbox.body.setSize(40, 40); // Коректуємо розмір хітбоксу Final Sting
+        this.finalStingHitbox.body.setOffset(0, 0);
         this.finalStingHitbox.body.setAllowGravity(false);
-        this.finalStingHitbox.body.setSize(50, 50); 
         this.finalStingHitbox.setVisible(false);
         this.finalStingHitbox.body.setEnable(false);
-        this.finalStingHitbox.name = 'PLAYER_FINAL_STING'; // <--- ВАЖЛИВЕ ІМ'Я
+        this.finalStingHitbox.name = 'PLAYER_FINAL_STING'; 
         this.finalStingHitbox.parentPlayer = this;
-        // ------------------------------------------
+        // -----------------------------------------------------------------
 
-        // --- ВЛАСТИВОСТІ ДЛЯ ЖЕРТОВНОЇ АТАКИ ---
         this.canPerformFinalSting = false; 
         this.finalStingDamage = 99999; 
         this.isPerformingFinalSting = false; 
         this.finalStingCooldown = 3000; 
         this.finalStingTimer = 0;
-        // ---------------------------------------
 
-        // Слухаємо події від боса (лише якщо сцена має 'events')
         if (this.scene.events) {
             this.scene.events.on('bossPhase3Started', this.enableFinalSting, this);
             this.scene.events.on('bossDefeatedByFinalSting', this.handleBossDefeatAfterFinalSting, this); 
-            this.scene.events.on('gameOver', this.handleGameOver, this); // Слухаємо подію Game Over
+            this.scene.events.on('gameOver', this.handleGameOver, this); 
         }
     }
 
@@ -118,28 +125,20 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             return; 
         }
         
-        // --- ВИПРАВЛЕНО: Повертаємо керування мишею ---
         const pointer = this.scene.input.activePointer;
-        const attackSpearInput = pointer.leftButtonDown();  // ЛКМ
-        const attackAoeInput = pointer.rightButtonDown(); // ПКМ
-        const attackFinalStingInput = this.finalStingKey.isDown; // Клавіша C
-        // -------------------------------------------
+        const attackSpearInput = pointer.leftButtonDown(); 
+        const attackAoeInput = pointer.rightButtonDown();
+        const attackFinalStingInput = this.finalStingKey.isDown;
         
         if (this.playerState !== 'HURT') {
-            
-            // Пріоритет Final Sting
             if (this.canPerformFinalSting && Phaser.Input.Keyboard.JustDown(this.finalStingKey) && this.finalStingTimer <= 0 && !this.isPerformingFinalSting) {
                 this.enterState('ATTACK_FINAL_STING');
                 return;
             }
-            
-            // Звичайна атака
             if (attackSpearInput && this.nextSpearTime <= 0) {
                 this.enterState('ATTACK_SPEAR');
                 return;
             }
-            
-            // AOE атака
             if (attackAoeInput && this.aoeCooldownTimer <= 0) {
                 this.enterState('ATTACK_AOE');
                 return;
@@ -186,6 +185,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 this.nextSpearTime = this.spearCooldown;
                 this.stopMovement();
                 this.activateHitbox('spear');
+                this.anims.play('player_spear', true); 
                 this.scene.time.delayedCall(200, () => this.enterState('IDLE'), [], this);
                 break;
 
@@ -193,6 +193,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 this.aoeCooldownTimer = this.stats.aoeCooldown;
                 this.stopMovement();
                 this.activateHitbox('aoe');
+                this.anims.play('player_aoe', true); 
                 this.scene.time.delayedCall(500, () => this.enterState('IDLE'), [], this);
                 break;
 
@@ -202,6 +203,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 console.log("Player performing Final Sting!");
                 this.stopMovement(); 
                 this.activateHitbox('final_sting'); 
+                this.anims.play('player_spear', true); 
+                
                 this.scene.time.delayedCall(300, () => {
                     this.deactivateHitbox('final_sting');
                     this.isPerformingFinalSting = false; 
@@ -212,9 +215,11 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             case 'IDLE':
                 this.setAcceleration(0);
                 this.setVisible(true);
+                this.anims.play('player_fly', true); 
                 break;
             
             case 'FLY_MOVE':
+                this.anims.play('player_fly', true); 
                 break;
             
             case 'HURT':
@@ -229,7 +234,6 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
                 this.setTint(0x555555);
                 this.setVisible(false); 
                 console.log("Player is dead!");
-                // Переконуємося, що подія 'gameOver' надсилається, навіть якщо це не жертовна атака
                 if (this.scene.events) {
                     this.scene.time.delayedCall(1000, () => {
                         this.scene.events.emit('gameOver');
@@ -278,14 +282,14 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.updateHitboxPositions();
         if (type === 'spear') {
             this.spearHitbox.body.setEnable(true);
-            this.spearHitbox.setVisible(false); // Залишаємо невидимим
+            this.spearHitbox.setVisible(false); 
         } else if (type === 'aoe') {
             this.aoeHitbox.body.setEnable(true);
             this.aoeHitbox.setVisible(false);
         } else if (type === 'final_sting') { 
             this.finalStingHitbox.body.setEnable(true);
-            this.finalStingHitbox.setVisible(true); // Можна зробити видимим для ефекту
-            this.finalStingHitbox.setTint(0xff0000); // Наприклад, червоним
+            this.finalStingHitbox.setVisible(true); 
+            this.finalStingHitbox.setTint(0xff0000); 
         }
     }
 
@@ -304,13 +308,26 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     updateHitboxPositions() {
-        const spearXOffset = this.facing === 1 ? (this.width / 2) + (this.spearHitbox.width / 2) : -(this.width / 2) - (this.spearHitbox.width / 2);
-        this.spearHitbox.setPosition(this.x + spearXOffset, this.y);
+        const playerBodyWidth = this.body.width; 
+        const playerBodyHeight = this.body.height;
+        const playerOffsetX = this.body.offset.x;
+        const playerOffsetY = this.body.offset.y;
+
+        // Позиціонуємо spearHitbox відносно фізичного тіла гравця
+        // Тепер spearHitbox знаходиться ближче до тіла гравця
+        const spearXOffset = this.facing === 1 
+            ? playerBodyWidth / 2 + this.spearHitbox.body.width / 2 + playerOffsetX - 5 
+            : -(playerBodyWidth / 2 + this.spearHitbox.body.width / 2 + playerOffsetX - 5);
+        this.spearHitbox.setPosition(this.x + spearXOffset, this.y + playerOffsetY + 5); // Невелике зміщення по Y
         
+        // AOE Hitbox по центру гравця (спрайта)
         this.aoeHitbox.setPosition(this.x, this.y);
 
-        const finalStingXOffset = this.facing === 1 ? (this.width / 2) + 10 : -(this.width / 2) - 10; 
-        this.finalStingHitbox.setPosition(this.x + finalStingXOffset, this.y);
+        // Final Sting Hitbox аналогічно спису
+        const finalStingXOffset = this.facing === 1 
+            ? playerBodyWidth / 2 + this.finalStingHitbox.body.width / 2 + playerOffsetX - 5
+            : -(playerBodyWidth / 2 + this.finalStingHitbox.body.width / 2 + playerOffsetX - 5);
+        this.finalStingHitbox.setPosition(this.x + finalStingXOffset, this.y + playerOffsetY + 5); // Невелике зміщення по Y
     }
 
     handleVelocityClamping() {
@@ -345,12 +362,10 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    // --- МЕТОДИ ДЛЯ ЖЕРТОВНОЇ АТАКИ ---
     enableFinalSting() {
         this.canPerformFinalSting = true;
         console.log("Final Sting attack is now available! Press 'C' to activate.");
-        // ВИДАЛЕНО: this.scene.events.emit('finalStingAvailable', true);
-        // Сцена тепер сама керуватиме відображенням підказки.
+        if (this.scene.events) this.scene.events.emit('finalStingAvailable', true); 
     }
 
     handleBossDefeatAfterFinalSting() {
@@ -359,12 +374,8 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
             this.enterState('DEAD'); 
         }
     }
-    // --- ----------------- ---
     
-    // --- Обробник події Game Over ---
     handleGameOver() {
-        // Цей метод може бути викликаний, коли гравець помирає
-        // або коли сцена Game Over запускається
         console.log("Game Over event received by Player.");
     }
 }
