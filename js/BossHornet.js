@@ -4,7 +4,7 @@ import { EnemyProjectile } from './EnemyProjectile.js';
 
 export class BossHornet extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y, player) {
-        super(scene, x, y, 'hornet_placeholder'); 
+        super(scene, x, y, 'boss_sheet'); 
         this.scene = scene;
         this.player = player;
 
@@ -13,10 +13,15 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
 
         this.setCollideWorldBounds(true);
         this.body.setAllowGravity(false); 
+        // Тіло боса велике
+        this.body.setSize(120, 120);
+        this.body.setOffset((192-120)/2, (192-120)/2);
 
         this.name = 'BOSS_HORNET'; 
         this.bossState = 'IDLE'; 
         this.facing = 1; 
+
+        this.play('boss_phase1'); // Початкова анімація
 
         this.stats = {
             hp: 200, 
@@ -31,8 +36,9 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             hurtDuration: 500, 
         };
 
+        // --- ФАЗА 2 ---
         this.isPhase2 = false;
-        this.phase2TriggerHp = this.stats.maxHp * 0.5;
+        this.phase2TriggerHp = this.stats.maxHp * 0.5; 
         this.phase2MoveSpeed = 180; 
         this.phase2RangedCooldown = 1500; 
         this.phase2BurstCount = 5; 
@@ -40,11 +46,12 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         this.phase2MeleeDamage = 40; 
         this.phase2RangedDamage = 20;
 
+        // --- ФАЗА 3 (ЖЕРТОВНА) ---
         this.isPhase3 = false;
         this.phase3TriggerHp = this.stats.maxHp * 0.25; 
         this.phase3MoveSpeed = 80; 
         this.phase3RangedCooldown = 2500; 
-        this.phase3SpecialAttackCooldown = 3000; // Зменшено до 3с для частої вразливості
+        this.phase3SpecialAttackCooldown = 3000; 
         this.phase3SpecialAttackTimer = 0;
         this.isVulnerableToSpear = false; 
         this.vulnerabilityWindowDuration = 2000; 
@@ -55,12 +62,12 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         this.attackDelay = 500; 
         this.isDead = (this.stats.hp <= 0);
 
-        this.meleeAttackHitbox = this.scene.physics.add.sprite(0, 0, 'hornet_placeholder');
+        this.meleeAttackHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox'); // Використовуємо плейсхолдер
         this.meleeAttackHitbox.body.setAllowGravity(false).setEnable(false);
         this.meleeAttackHitbox.setVisible(false);
         this.meleeAttackHitbox.name = 'BOSS_MELEE_ATTACK'; 
         this.meleeAttackHitbox.parentEnemy = this; 
-        this.meleeAttackHitbox.damage = this.stats.damageMelee; 
+        this.meleeAttackHitbox.damage = this.stats.damageMelee;
     }
 
     update(time, delta) {
@@ -95,11 +102,6 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         }
         
         if (this.bossState === 'ATTACK_MELEE' || this.bossState === 'ATTACK_RANGED' || this.bossState === 'SPECIAL_ATTACK') {
-            return;
-        }
-
-        if (!this.player || !this.player.body || !this.player.active) {
-            this.enterState('IDLE');
             return;
         }
 
@@ -144,9 +146,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             case 'SPECIAL_ATTACK':
                 this.isVulnerableToSpear = false;
                 if (!this.isDead && newState !== 'HURT') {
-                    if (this.isPhase3) this.setTint(0x00ffff);
-                    else if (this.isPhase2) this.setTint(0xff0000);
-                    else this.clearTint();
+                    this.clearTint();
                 }
                 break;
         }
@@ -179,7 +179,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
                 console.log("Boss entered SPECIAL_ATTACK state. Vulnerable to Final Sting!");
                 this.phase3SpecialAttackTimer = this.phase3SpecialAttackCooldown; 
                 this.isVulnerableToSpear = true; 
-                this.setTint(0x00ff00); // Зелений/Блакитний
+                this.setTint(0x00ff00); 
                 this.setVelocity(0); 
 
                 this.scene.time.delayedCall(this.vulnerabilityWindowDuration, () => {
@@ -197,11 +197,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
                     duration: 100, repeat: 1, yoyo: true,
                     onComplete: () => { 
                         this.alpha = 1; 
-                        if (!this.isDead) {
-                            if (this.isPhase3) this.setTint(0x00ffff);
-                            else if (this.isPhase2) this.setTint(0xff0000);
-                            else this.clearTint();
-                        }
+                        this.clearTint();
                     }
                 });
                 break;
@@ -249,7 +245,7 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
             };
             shootBurst();
 
-        } else { 
+        } else { // Фаза 1
             for (let i = -1; i <= 1; i++) {
                 const angleOffset = i * 15; 
                 this.shootSingleProjectile(rangedDamage, angleOffset);
@@ -306,10 +302,16 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
                 return; 
             } 
             else if (fromSpear && this.isVulnerableToSpear) {
-                // Дозволяємо звичайний урон жалом, якщо бос вразливий
+                // Дозволяємо звичайний урон жалом
             }
             else {
                 console.log("Boss is in Phase 3 and invulnerable!");
+                this.scene.tweens.add({ 
+                    targets: this, tint: 0xffa500, duration: 100, yoyo: true,
+                    onComplete: () => { 
+                        this.clearTint();
+                    }
+                });
                 return; 
             }
         }
@@ -321,7 +323,8 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         if (!this.isPhase2 && this.stats.hp <= this.phase2TriggerHp) {
             this.isPhase2 = true;
             console.log("Boss entered Phase 2!");
-            this.setTint(0xff0000); 
+            // Змінюємо анімацію на Фазу 2
+            this.play('boss_phase2');
             this.scene.events.emit('bossPhase2Started');
             this.meleeCooldownTimer = 0;
             this.rangedCooldownTimer = 0;
@@ -329,7 +332,8 @@ export class BossHornet extends Phaser.Physics.Arcade.Sprite {
         } else if (!this.isPhase3 && this.stats.hp <= this.phase3TriggerHp) {
             this.isPhase3 = true;
             console.log("Boss entered Phase 3!");
-            this.setTint(0x00ffff); 
+            // Змінюємо анімацію на Фазу 3
+            this.play('boss_phase3');
             this.scene.events.emit('bossPhase3Started');
             this.meleeCooldownTimer = 0;
             this.rangedCooldownTimer = 0;

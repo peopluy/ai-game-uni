@@ -47,18 +47,29 @@ export class Level1Scene extends Phaser.Scene {
         this.load.image('ranged_attack_texture', 'assets/ranged_attack.png');
         this.load.image('healing_honey_shard', 'assets/heal.png');
 
-        // --- ОНОВЛЕНО: Завантаження спрайтшита 128x128 з одним кадром на стан ---
-        // frameWidth: 128 (ширина одного кадру)
-        // frameHeight: 128 (висота одного кадру)
-        // Кількість кадрів: 3 (один для польоту, один для списа, один для AOE)
         this.load.spritesheet('player_sheet', 'assets/gg_anim.png', { 
             frameWidth: 128, 
             frameHeight: 128 
         });
-        // -----------------------------------------------------------------------
+
+        this.load.spritesheet('hornet_sheet', 'assets/hornet_anim.png', { 
+            frameWidth: 64, frameHeight: 64 
+        });
+        
+        // --- ВИПРАВЛЕНО: Змінено розмір кадру для Hornet Ranged на 128x128 ---
+        this.load.spritesheet('hornet_ranged_sheet', 'assets/hornet_ranged_anim.png', { 
+            frameWidth: 128, frameHeight: 128 
+        });
+        // --------------------------------------------------------------------
+        
+        this.load.spritesheet('hornet_fast_sheet', 'assets/hornet_fast_anim.png', { 
+            frameWidth: 48, frameHeight: 48 
+        });
+        this.load.spritesheet('boss_sheet', 'assets/hornet_boss_anim.png', { 
+            frameWidth: 192, frameHeight: 192 
+        });
 
         let graphics = this.make.graphics();
-        // player_placeholder вже не потрібен, але залишаємо
         graphics.fillStyle(0x00ff00); graphics.fillRect(0, 0, 64, 64); graphics.generateTexture('player_placeholder', 64, 64); graphics.clear(); 
         
         graphics.lineStyle(4, 0x8B4513, 1); graphics.fillStyle(0xFFA500, 1); 
@@ -85,30 +96,21 @@ export class Level1Scene extends Phaser.Scene {
         this.input.mouse.disableContextMenu();
         this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
 
-        // --- ОНОВЛЕНО: Створення анімацій гравця (один кадр на стан) ---
         if (!this.anims.exists('player_fly')) {
-            this.anims.create({
-                key: 'player_fly',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 0, end: 0 }), // Перший рядок (0-й кадр)
-                frameRate: 1, // Статичне зображення, але для відтворення анімації потрібен frameRate
-                repeat: -1    // Повторювати нескінченно (щоб завжди відображалося)
-            });
-
-            this.anims.create({
-                key: 'player_spear',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 1, end: 1 }), // Другий рядок (1-й кадр)
-                frameRate: 1, 
-                repeat: 0     // Відтворити один раз
-            });
-
-            this.anims.create({
-                key: 'player_aoe',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 2, end: 2 }), // Третій рядок (2-й кадр)
-                frameRate: 1, 
-                repeat: -1    // Повторювати нескінченно
-            });
+            this.anims.create({ key: 'player_fly', frames: this.anims.generateFrameNumbers('player_sheet', { start: 0, end: 0 }), frameRate: 1, repeat: -1 });
+            this.anims.create({ key: 'player_spear', frames: this.anims.generateFrameNumbers('player_sheet', { start: 1, end: 1 }), frameRate: 1, repeat: 0 });
+            this.anims.create({ key: 'player_aoe', frames: this.anims.generateFrameNumbers('player_sheet', { start: 2, end: 2 }), frameRate: 1, repeat: -1 });
         }
-        // -----------------------------------------------------------------
+
+        if (!this.anims.exists('hornet_fly')) {
+            this.anims.create({ key: 'hornet_fly', frames: this.anims.generateFrameNumbers('hornet_sheet', { start: 0, end: 0 }), frameRate: 1, repeat: -1 });
+            this.anims.create({ key: 'hornet_ranged_fly', frames: this.anims.generateFrameNumbers('hornet_ranged_sheet', { start: 0, end: 0 }), frameRate: 1, repeat: -1 });
+            this.anims.create({ key: 'hornet_fast_fly', frames: this.anims.generateFrameNumbers('hornet_fast_sheet', { start: 0, end: 0 }), frameRate: 1, repeat: -1 });
+            
+            this.anims.create({ key: 'boss_phase1', frames: this.anims.generateFrameNumbers('boss_sheet', { start: 0, end: 0 }), frameRate: 1, repeat: -1 });
+            this.anims.create({ key: 'boss_phase2', frames: this.anims.generateFrameNumbers('boss_sheet', { start: 1, end: 1 }), frameRate: 1, repeat: -1 });
+            this.anims.create({ key: 'boss_phase3', frames: this.anims.generateFrameNumbers('boss_sheet', { start: 2, end: 2 }), frameRate: 1, repeat: -1 });
+        }
 
         this.add.image(0, 0, 'background_lvl1')
             .setOrigin(0, 0)
@@ -126,18 +128,15 @@ export class Level1Scene extends Phaser.Scene {
         this.player = new Player(this, playerStartX, playerStartY, this.startingHp); 
         this.physics.add.collider(this.player, this.worldSolid);
 
-        // [Зона 1]
         this.worldSolid.create(200, 950, 'wall_placeholder').setScale(10, 1).refreshBody();
         this.worldSolid.create(10, 850, 'wall_placeholder').setScale(1, 10).refreshBody();
         const checkpoint1 = new Checkpoint(this, 150, 900, 1);
         this.checkpoints.add(checkpoint1);
 
-        // Платформи
         this.worldSolid.create(400, 750, 'wall_placeholder').setScale(4, 1).refreshBody(); 
         this.worldSolid.create(600, 600, 'wall_placeholder').setScale(3, 1).refreshBody(); 
         this.worldSolid.create(850, 450, 'wall_placeholder').setScale(5, 1).refreshBody(); 
 
-        // Вороги
         this.worldSolid.create(700, 900, 'wall_placeholder').setScale(8, 1).refreshBody(); 
         const hornet1 = new HornetMelee(this, 700, 800, this.player);
         this.enemies.add(hornet1);
@@ -159,7 +158,6 @@ export class Level1Scene extends Phaser.Scene {
         this.honeyShards = this.physics.add.group({ allowGravity: false, runChildUpdate: false });
         this.enemyProjectiles = this.physics.add.group({ runChildUpdate: false, allowGravity: false });
 
-        // Колізії
         this.physics.add.collider(this.enemies, this.worldSolid);
         this.physics.add.collider(this.player, this.enemies, this.handlePlayerEnemyCollision, null, this);
         this.physics.add.overlap(this.player.spearHitbox, this.enemies, this.handlePlayerAttackEnemyOverlap, null, this);
@@ -169,7 +167,6 @@ export class Level1Scene extends Phaser.Scene {
         this.physics.add.overlap(this.player, this.checkpoints, this.handlePlayerCheckpointOverlap, null, this);
         this.physics.add.overlap(this.player, this.levelExits, this.handleLevelExit, null, this);
 
-        // HUD
         this.cameras.main.setBounds(0, 0, window.GDD_CONFIG.width, window.GDD_CONFIG.height);
         this.cameras.main.startFollow(this.player, true, 0.05, 0.05);
 
@@ -266,9 +263,7 @@ export class Level1Scene extends Phaser.Scene {
     }
     handlePlayerEnemyCollision(player, enemy) {
         if (!player.isDead && player.invulnerableTimer <= 0) {
-            if (enemy.name === 'ENEMY_RANGED') {
-                return; 
-            }
+            if (enemy.name === 'ENEMY_RANGED') return;
             if (enemy.name === 'ENEMY_FAST' && enemy.state !== 'RETREAT' && enemy.state !== 'PATROL') {
                 player.takeDamage(enemy.stats.damage);
             } 

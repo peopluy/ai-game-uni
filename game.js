@@ -16,7 +16,9 @@ GDD_CONFIG.height = 1080;
 
 window.GDD_CONFIG = GDD_CONFIG;
 
+// --- ІМПОРТУЄМО СЦЕНИ ---
 import { MainMenuScene } from './js/MainMenuScene.js';
+import { OptionsScene } from './js/OptionsScene.js'; // <--- ДОДАНО
 import { Level1Scene } from './js/Level1Scene.js';
 import { Level2Scene } from './js/Level2Scene.js';
 import { Level3Scene } from './js/Level3Scene.js';
@@ -24,22 +26,26 @@ import { Level4Scene } from './js/Level4Scene.js';
 import { BossLevelScene } from './js/BossLevelScene.js';
 import { PauseScene } from './js/PauseScene.js';
 import { GameOverScene } from './js/GameOverScene.js';
-import { WinScene } from './js/WinScene.js'; // <--- ДОДАНО
+import { WinScene } from './js/WinScene.js';
 
 const config = {
     type: Phaser.AUTO,
-    width: GDD_CONFIG.width, 
-    height: GDD_CONFIG.height, 
-    parent: 'game-container', 
+    // Масштабування на весь екран
+    scale: {
+        mode: Phaser.Scale.FIT,
+        autoCenter: Phaser.Scale.CENTER_BOTH,
+        width: GDD_CONFIG.width,
+        height: GDD_CONFIG.height
+    },
     physics: {
         default: 'arcade',
         arcade: {
             gravity: { y: 0 },
-            debug: true
+            debug: false 
         }
     },
-    // --- ДОДАНО WinScene В КІНЕЦЬ СПИСКУ ---
-    scene: [MainMenuScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, BossLevelScene, PauseScene, GameOverScene, WinScene] 
+    // --- ДОДАНО OptionsScene ДО СПИСКУ ---
+    scene: [MainMenuScene, OptionsScene, Level1Scene, Level2Scene, Level3Scene, Level4Scene, BossLevelScene, PauseScene, GameOverScene, WinScene] 
 };
 
 const game = new Phaser.Game(config);

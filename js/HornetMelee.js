@@ -1,11 +1,10 @@
 // js/HornetMelee.js
 
-// Імпортуємо, оскільки onDeath() створює мед
 import { ItemHoneyShard } from './ItemHoneyShard.js';
 
 export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y, player) {
-        super(scene, x, y, 'hornet_placeholder');
+        super(scene, x, y, 'hornet_sheet'); 
         this.scene = scene;
         this.player = player;
         this.name = 'ENEMY';
@@ -13,16 +12,33 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         this.scene.physics.add.existing(this);
 
         this.body.setAllowGravity(false); 
+        
+        // --- ОСТАННЯ СПРОБА: Корекція хітбокса ---
+        const bodyWidth = 60;  
+        const bodyHeight = 60; 
+        
+        // Зміщуємо вправо (було 34, стало 40)
+        const offsetX = 40; 
+        
+        // Опускаємо вниз (було 10, стало 25)
+        const offsetY = 25; 
 
-        // Статистика (залишаємо ту, що ви надали)
+        this.body.setSize(bodyWidth, bodyHeight);
+        this.body.setOffset(offsetX, offsetY);
+        
+        this.setOrigin(0.5, 0.5); 
+        // -------------------------------------------
+
+        this.play('hornet_fly');
+
         this.stats = {
             hp: 30, 
             maxHp: 30,
             damage: 15, 
-            speed: 80, // (Ваше значення)
+            speed: 100, 
             attackRange: 50, 
             detectionRange: 350, 
-            attackCooldown: 1000,
+            attackCooldown: 1000, 
             hurtDuration: 200
         };
 
@@ -50,7 +66,7 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
             this.state = 'HURT';
             this.scene.time.delayedCall(this.stats.hurtDuration, () => {
                 if (!this.isDead) {
-                    this.clearTint(); 
+                    this.clearTint();
                     this.state = 'CHASE'; 
                 }
             });
@@ -64,10 +80,9 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         this.setActive(false); 
         this.setVisible(false); 
 
-        // Логіка випадіння меду
         const dropTable = [
             { item: ItemHoneyShard, weight: 70 }, 
-            { item: null, weight: 30 }
+            { item: null, weight: 30 }           
         ];
         const totalWeight = dropTable.reduce((sum, entry) => sum + entry.weight, 0);
         const randomRoll = Phaser.Math.Between(0, totalWeight - 1);
@@ -93,6 +108,13 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         if (this.isDead || !this.active) { 
             return;
         }
+        
+        if (this.body.velocity.x > 0) {
+            this.setFlipX(false);
+        } else if (this.body.velocity.x < 0) {
+            this.setFlipX(true);
+        }
+
         if (this.state === 'HURT') {
             this.body.setVelocity(0, 0); 
             return;
@@ -102,7 +124,7 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
             this.attackTimer -= delta;
         }
 
-        const distanceToPlayer = this.getDistanceToPlayer(); // Використовуємо нову функцію
+        const distanceToPlayer = this.getDistanceToPlayer();
 
         if (distanceToPlayer < this.stats.attackRange && this.attackTimer <= 0) {
             this.state = 'ATTACK';
@@ -122,18 +144,14 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         } else if (this.x <= this.startX - this.patrolDistance) {
             this.patrolDirection = 1;
         }
-        this.body.setVelocityX(this.stats.speed * this.patrolDirection * 0.7); // Трохи повільніше
-        this.body.setVelocityY(0); // Переконуємося, що він не рухається по Y
+        this.body.setVelocityX(this.stats.speed * this.patrolDirection * 0.7); 
+        this.body.setVelocityY(0); 
     }
 
-    // --- ОНОВЛЕНО: chasePlayer() ---
     chasePlayer() {
-        // Отримуємо нормалізований вектор напрямку (довжиною 1)
         const dir = this.getDirectionToPlayer();
-        // Застосовуємо швидкість до цього напрямку
         this.body.setVelocity(dir.x * this.stats.speed, dir.y * this.stats.speed);
     }
-    // ----------------------------
 
     attackPlayer() {
         if (this.attackTimer <= 0) {
@@ -142,7 +160,6 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    // --- ДОДАНО: getDistanceToPlayer() та getDirectionToPlayer() ---
     getDistanceToPlayer() {
         if (!this.player || !this.player.body || !this.player.active) return Infinity;
         return Phaser.Math.Distance.Between(this.x, this.y, this.player.x, this.player.y);
@@ -150,10 +167,7 @@ export class HornetMelee extends Phaser.Physics.Arcade.Sprite {
 
     getDirectionToPlayer() {
         if (!this.player || !this.player.body || !this.player.active) return { x: 0, y: 0 };
-        // Знаходимо кут до гравця
         const angle = Phaser.Math.Angle.Between(this.x, this.y, this.player.x, this.player.y);
-        // Повертаємо X та Y компоненти цього кута (вони завжди будуть в сумі давати 1)
         return { x: Math.cos(angle), y: Math.sin(angle) };
     }
-    // ---------------------------------------------------------
 }

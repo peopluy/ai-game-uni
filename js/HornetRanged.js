@@ -5,7 +5,7 @@ import { ItemHoneyShard } from './ItemHoneyShard.js';
 
 export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
     constructor(scene, x, y, player) {
-        super(scene, x, y, 'hornet_ranged_placeholder');
+        super(scene, x, y, 'hornet_ranged_sheet');
         this.scene = scene;
         this.player = player;
 
@@ -13,6 +13,15 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
         scene.physics.add.existing(this);
 
         this.body.setAllowGravity(false);
+        
+        // --- ОНОВЛЕНО: Корекція тіла для 128x128 ---
+        const bodySize = 50;
+        const offset = (128 - bodySize) / 2; // (128-50)/2 = 39
+        this.body.setSize(bodySize, bodySize);
+        this.body.setOffset(offset, offset);
+        // -------------------------------------------
+
+        this.play('hornet_ranged_fly');
 
         this.stats = {
             hp: 20, 
@@ -37,6 +46,12 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
 
     update(time, delta) {
         if (this.isDead || !this.active) return; 
+
+        if (this.player.x < this.x) {
+            this.setFlipX(true);
+        } else {
+            this.setFlipX(false);
+        }
 
         if (this.state === 'HURT') {
             this.setVisible(!this.visible); 
@@ -82,9 +97,7 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
                 }
 
                 if (this.attackCooldownTimer <= 0) {
-                    // --- ВИПРАВЛЕНО: Змінено на shootSingleProjectile() ---
-                    this.shootSingleProjectile(this.stats.damage); 
-                    // --------------------------------------------------
+                    this.shootSingleProjectile(this.stats.damage);
                     this.attackCooldownTimer = this.stats.attackCooldown;
                 }
                 break;
@@ -110,13 +123,10 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
         this.state = newState;
         switch (newState) {
             case 'PATROL':
-                this.setTint(0x00ffff);
                 break;
             case 'CHASE':
-                this.setTint(0x00ced1);
                 break;
             case 'ATTACK':
-                this.setTint(0x4b0082);
                 break;
             case 'HURT':
                 this.setTint(0xff00ff); 
@@ -189,22 +199,6 @@ export class HornetRanged extends Phaser.Physics.Arcade.Sprite {
             const targetY = this.y + Math.sin(targetAngle) * 500; 
 
             projectile.fire(targetX, targetY, damage); 
-        }
-    }
-    
-    // Цей метод performRangedAttack є частиною логіки боса, але був скопійований сюди помилково.
-    // Він не використовується у звичайних HornetRanged і може бути видалений.
-    // Проте, оскільки він не викликається, він не спричинить помилок.
-    // Я залишаю його як було, щоб мінімізувати зміни, які не стосуються виправлення.
-    performRangedAttack() {
-        if (this.isDead || !this.player.active) return;
-        
-        const rangedDamage = this.stats.damage; // HornetRanged завжди використовує свою базову шкоду
-
-        // Для звичайних HornetRanged завжди стріляємо 3 снаряди
-        for (let i = -1; i <= 1; i++) {
-            const angleOffset = i * 15; 
-            this.shootSingleProjectile(rangedDamage, angleOffset);
         }
     }
 
