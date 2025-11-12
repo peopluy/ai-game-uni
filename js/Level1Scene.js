@@ -43,23 +43,22 @@ export class Level1Scene extends Phaser.Scene {
     }
 
     preload() {
-        // --- Завантаження фону ---
         this.load.image('background_lvl1', 'assets/lvl1.png');
-
-        // --- Завантаження текстури снаряда та меду ---
         this.load.image('ranged_attack_texture', 'assets/ranged_attack.png');
         this.load.image('healing_honey_shard', 'assets/heal.png');
 
-        // --- ОНОВЛЕНО: Завантаження спрайтшита гравця (gg.png) ---
-        this.load.spritesheet('player_sheet', 'assets/gg.png', { 
-            frameWidth: 64, 
-            frameHeight: 64 
+        // --- ОНОВЛЕНО: Завантаження спрайтшита 128x128 з одним кадром на стан ---
+        // frameWidth: 128 (ширина одного кадру)
+        // frameHeight: 128 (висота одного кадру)
+        // Кількість кадрів: 3 (один для польоту, один для списа, один для AOE)
+        this.load.spritesheet('player_sheet', 'assets/gg_anim.png', { 
+            frameWidth: 128, 
+            frameHeight: 128 
         });
-        // ---------------------------------------------------------
+        // -----------------------------------------------------------------------
 
-        // --- Завантаження інших плейсхолдерів ---
         let graphics = this.make.graphics();
-        // player_placeholder більше не потрібен, але залишаємо, щоб не ламати старі посилання, якщо вони десь є
+        // player_placeholder вже не потрібен, але залишаємо
         graphics.fillStyle(0x00ff00); graphics.fillRect(0, 0, 64, 64); graphics.generateTexture('player_placeholder', 64, 64); graphics.clear(); 
         
         graphics.lineStyle(4, 0x8B4513, 1); graphics.fillStyle(0xFFA500, 1); 
@@ -68,6 +67,7 @@ export class Level1Scene extends Phaser.Scene {
         graphics.fillStyle(0xff0000, 0.5); graphics.fillRect(0, 0, 96, 32); graphics.generateTexture('spear_hitbox', 96, 32); graphics.clear(); 
         graphics.fillStyle(0x0000ff, 0.5); graphics.fillCircle(64, 64, 64); graphics.generateTexture('aoe_hitbox', 128, 128); graphics.clear(); 
         graphics.fillStyle(0xffff00); graphics.fillRect(0, 0, 40, 40); graphics.generateTexture('hornet_placeholder', 40, 40); graphics.clear(); 
+        graphics.fillStyle(0xffa500); graphics.fillRect(0, 0, 32, 32); graphics.generateTexture('honey_shard_placeholder', 32, 32); graphics.clear();
         graphics.fillStyle(0x8b008b); graphics.fillRect(0, 0, 40, 40); graphics.generateTexture('hornet_ranged_placeholder', 40, 40); graphics.clear();
         graphics.fillStyle(0x008000); graphics.fillRect(0, 0, 40, 40); graphics.generateTexture('hornet_fast_placeholder', 40, 40); graphics.clear();
         
@@ -85,33 +85,30 @@ export class Level1Scene extends Phaser.Scene {
         this.input.mouse.disableContextMenu();
         this.pauseKey = this.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
 
-        // --- Створення анімацій гравця ---
+        // --- ОНОВЛЕНО: Створення анімацій гравця (один кадр на стан) ---
         if (!this.anims.exists('player_fly')) {
-            // Анімація польоту (Рядок 1: кадри 0, 1, 2)
             this.anims.create({
                 key: 'player_fly',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 0, end: 2 }),
-                frameRate: 10,
-                repeat: -1
+                frames: this.anims.generateFrameNumbers('player_sheet', { start: 0, end: 0 }), // Перший рядок (0-й кадр)
+                frameRate: 1, // Статичне зображення, але для відтворення анімації потрібен frameRate
+                repeat: -1    // Повторювати нескінченно (щоб завжди відображалося)
             });
 
-            // Анімація списа (Рядок 2: кадри 3, 4, 5)
             this.anims.create({
                 key: 'player_spear',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 3, end: 5 }),
-                frameRate: 15,
-                repeat: 0 // Грати один раз
+                frames: this.anims.generateFrameNumbers('player_sheet', { start: 1, end: 1 }), // Другий рядок (1-й кадр)
+                frameRate: 1, 
+                repeat: 0     // Відтворити один раз
             });
 
-            // Анімація AOE (Рядок 3: кадри 6, 7, 8)
             this.anims.create({
                 key: 'player_aoe',
-                frames: this.anims.generateFrameNumbers('player_sheet', { start: 6, end: 8 }),
-                frameRate: 15,
-                repeat: -1 // Крутитися поки триває атака
+                frames: this.anims.generateFrameNumbers('player_sheet', { start: 2, end: 2 }), // Третій рядок (2-й кадр)
+                frameRate: 1, 
+                repeat: -1    // Повторювати нескінченно
             });
         }
-        // --------------------------------
+        // -----------------------------------------------------------------
 
         this.add.image(0, 0, 'background_lvl1')
             .setOrigin(0, 0)
@@ -269,7 +266,9 @@ export class Level1Scene extends Phaser.Scene {
     }
     handlePlayerEnemyCollision(player, enemy) {
         if (!player.isDead && player.invulnerableTimer <= 0) {
-            if (enemy.name === 'ENEMY_RANGED') return;
+            if (enemy.name === 'ENEMY_RANGED') {
+                return; 
+            }
             if (enemy.name === 'ENEMY_FAST' && enemy.state !== 'RETREAT' && enemy.state !== 'PATROL') {
                 player.takeDamage(enemy.stats.damage);
             } 

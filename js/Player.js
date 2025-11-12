@@ -8,17 +8,16 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         scene.add.existing(this);
         scene.physics.add.existing(this);
 
-        // --- ОНОВЛЕНО: Корекція фізичного тіла гравця ---
-        const playerBodyWidth = 32;  // Ширина фізичного тіла (було 40)
-        const playerBodyHeight = 32; // Висота фізичного тіла (було 40)
+        // --- Фізичне тіло гравця 64x64 по центру (спрайт 128x128) ---
+        const playerBodyWidth = 64;  
+        const playerBodyHeight = 64; 
         
-        // Оскільки спрайт 64x64, а тіло 32x32, то зміщення (64-32)/2 = 16
-        const playerOffsetX = 16; 
-        const playerOffsetY = 16;
+        const playerOffsetX = (128 - playerBodyWidth) / 2; // 32
+        const playerOffsetY = (128 - playerBodyHeight) / 2; // 32
         
-        this.body.setSize(playerBodyWidth, playerBodyHeight); // Встановлюємо розмір тіла
-        this.body.setOffset(playerOffsetX, playerOffsetY);   // Встановлюємо зміщення тіла
-        // -------------------------------------------------------------------------
+        this.body.setSize(playerBodyWidth, playerBodyHeight); 
+        this.body.setOffset(playerOffsetX, playerOffsetY);   
+        // ------------------------------------------------------------
 
         this.body.setMaxVelocity(window.GDD_CONFIG.MAX_MOVE_SPEED, window.GDD_CONFIG.MAX_FALL_SPEED);
         this.body.setDragX(window.GDD_CONFIG.HORIZONTAL_DECELERATION);
@@ -39,7 +38,7 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
 
         this.invulnerableTimer = 0; 
         
-        this.spearDamage = 10; 
+        this.spearDamage = 40; 
         this.aoeDamage = 20;
 
         this.spearCooldown = 500; 
@@ -51,9 +50,9 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.moveRightKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
         this.finalStingKey = this.scene.input.keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.C); 
 
-        // --- ОНОВЛЕНО: Корекція розмірів та зміщень для хітбоксів атак ---
+        // --- ОНОВЛЕНО: Хітбокси атак збільшені ---
         this.spearHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox');
-        this.spearHitbox.body.setSize(40, 20); // Коректуємо розмір хітбоксу списа
+        this.spearHitbox.body.setSize(80, 40); // Збільшено!
         this.spearHitbox.body.setOffset(0, 0); 
         this.spearHitbox.body.setAllowGravity(false).setEnable(false);
         this.spearHitbox.setVisible(false);
@@ -61,22 +60,22 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         this.spearHitbox.parentPlayer = this;
 
         this.aoeHitbox = this.scene.physics.add.sprite(0, 0, 'aoe_hitbox');
-        this.aoeHitbox.body.setCircle(30); // Коректуємо радіус AOE хітбоксу
-        this.aoeHitbox.body.setOffset(this.aoeHitbox.width / 2 - 30, this.aoeHitbox.height / 2 - 30); // Центруємо коло всередині 64x64 спрайта
+        this.aoeHitbox.body.setCircle(60); // Збільшено!
+        this.aoeHitbox.body.setOffset(0, 0); 
         this.aoeHitbox.body.setAllowGravity(false).setEnable(false);
         this.aoeHitbox.setVisible(false);
         this.aoeHitbox.name = 'PLAYER_AOE_ATTACK'; 
         this.aoeHitbox.parentPlayer = this;
 
         this.finalStingHitbox = this.scene.physics.add.sprite(0, 0, 'spear_hitbox'); 
-        this.finalStingHitbox.body.setSize(40, 40); // Коректуємо розмір хітбоксу Final Sting
-        this.finalStingHitbox.body.setOffset(0, 0);
+        this.finalStingHitbox.body.setSize(80, 80); // Збільшено!
+        this.finalStingHitbox.body.setOffset(0, 0); 
         this.finalStingHitbox.body.setAllowGravity(false);
         this.finalStingHitbox.setVisible(false);
         this.finalStingHitbox.body.setEnable(false);
         this.finalStingHitbox.name = 'PLAYER_FINAL_STING'; 
         this.finalStingHitbox.parentPlayer = this;
-        // -----------------------------------------------------------------
+        // ------------------------------------------
 
         this.canPerformFinalSting = false; 
         this.finalStingDamage = 99999; 
@@ -308,26 +307,19 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
     }
 
     updateHitboxPositions() {
-        const playerBodyWidth = this.body.width; 
-        const playerBodyHeight = this.body.height;
-        const playerOffsetX = this.body.offset.x;
-        const playerOffsetY = this.body.offset.y;
-
-        // Позиціонуємо spearHitbox відносно фізичного тіла гравця
-        // Тепер spearHitbox знаходиться ближче до тіла гравця
-        const spearXOffset = this.facing === 1 
-            ? playerBodyWidth / 2 + this.spearHitbox.body.width / 2 + playerOffsetX - 5 
-            : -(playerBodyWidth / 2 + this.spearHitbox.body.width / 2 + playerOffsetX - 5);
-        this.spearHitbox.setPosition(this.x + spearXOffset, this.y + playerOffsetY + 5); // Невелике зміщення по Y
+        // Позиціонуємо відносно центру ТІЛА (64x64)
+        // Spear: Зміщення для нового розміру 80x40
+        const spearXOffset = this.facing === 1 ? 40 : -40; // Від центру 64x64 тіла
+        const spearYOffset = 10; 
+        this.spearHitbox.setPosition(this.body.center.x + spearXOffset, this.body.center.y + spearYOffset);
         
-        // AOE Hitbox по центру гравця (спрайта)
-        this.aoeHitbox.setPosition(this.x, this.y);
+        // AOE: Залишаємо по центру 64x64 тіла
+        this.aoeHitbox.setPosition(this.body.center.x, this.body.center.y);
 
-        // Final Sting Hitbox аналогічно спису
-        const finalStingXOffset = this.facing === 1 
-            ? playerBodyWidth / 2 + this.finalStingHitbox.body.width / 2 + playerOffsetX - 5
-            : -(playerBodyWidth / 2 + this.finalStingHitbox.body.width / 2 + playerOffsetX - 5);
-        this.finalStingHitbox.setPosition(this.x + finalStingXOffset, this.y + playerOffsetY + 5); // Невелике зміщення по Y
+        // Final Sting: Зміщення для нового розміру 80x80
+        const finalStingXOffset = this.facing === 1 ? 30 : -30; // Від центру 64x64 тіла
+        const finalStingYOffset = 0; // Центруємо по Y
+        this.finalStingHitbox.setPosition(this.body.center.x + finalStingXOffset, this.body.center.y + finalStingYOffset);
     }
 
     handleVelocityClamping() {
@@ -362,10 +354,12 @@ export class Player extends Phaser.Physics.Arcade.Sprite {
         }
     }
 
-    enableFinalSting() {
+enableFinalSting() {
         this.canPerformFinalSting = true;
         console.log("Final Sting attack is now available! Press 'C' to activate.");
-        if (this.scene.events) this.scene.events.emit('finalStingAvailable', true); 
+        // ВИДАЛІТЬ ЦЕЙ РЯДОК: if (this.scene.events) this.scene.events.emit('finalStingAvailable', true); 
+        // Сцена тепер сама керуватиме відображенням підказки,
+        // коли бос перейде в Фазу 3, і Player встановить canPerformFinalSting = true.
     }
 
     handleBossDefeatAfterFinalSting() {
